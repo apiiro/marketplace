@@ -11,7 +11,9 @@ Send an authenticated request to any Apiiro REST API endpoint. The CLI adds the 
 
 Use `apiiro explorer "<ApiiroQL>" --type <QueriedType>` for org-wide ApiiroQL queries. The server validates the query and type; examples of types are `RepositoryProfile`, `RiskTriggerSummary`, `ApiElement`, and `DependencyDeclaration`. This read-only command needs no confirmation.
 
-It submits the query, polls until completion, and fetches rows. `--limit` caps matching rows processed (default 1000, maximum 100000). `--columns key1,key2` filters columns locally; empty keys are rejected before submission, and unknown keys list valid keys. `--page-size` defaults to 100 (maximum 1000); `--max-pages` defaults to 5, and `-1` fetches all pages within the query's limit. `--wait` caps the completion wait (default 300 seconds); a timeout includes the query ID.
+`--validate` requires the query and `--type`, sends a read-only validation request and returns server JSON. `--recent` returns recent queries as JSON without a query or type. These modes are mutually exclusive and reject paging, column and wait flags.
+
+The default mode submits the query, polls until completion, and fetches rows. `--limit` caps matching rows processed (default 1000, maximum 100000). `--columns key1,key2` filters columns locally; empty keys are rejected before submission, and unknown keys list valid keys. `--page-size` defaults to 100 (maximum 1000); `--max-pages` defaults to 5, and `-1` fetches all pages within the query's limit. `--wait` caps the completion wait (default 300 seconds); a timeout includes the query ID.
 
 Use `-o json` for `{queryId, columns, rows, truncated}`; the default text format prints one block per row. `truncated: true` means to raise `--max-pages` for more rows. `-f <path>` saves output. A concurrency error shows the retry delay when supplied; do not resubmit until that delay passes. Do not guess ApiiroQL syntax or column keys.
 
@@ -41,6 +43,8 @@ apiiro audit-logs --status Failure --since 2026-11-01 --until 2026-11-08 -o json
 apiiro export                                      # List routes on this server
 apiiro export repositories --file repositories.json
 apiiro export repositories/<key>/apis
+apiiro export --repo <key> sbom                    # Also apis, dependencies
+apiiro export --openapi <app> --file openapi.json
 ```
 
 Before a connector write, show its type, URL or ID and expiration date, ask the user to approve the change in chat, then use `--yes`. Never ask for, read or place a token in a command argument or chat. For a write that sets a token, give the user the command with `--token-stdin --yes` to run in their own terminal, piping the token from their secret store; its trailing newline is removed. Missing tokens fail before any request. Tokens are excluded from prompts and output.
@@ -49,7 +53,7 @@ Create types: `github`, `gitlab`, `bitbucket`, `azureDevops`; `--url` is require
 
 Connector and audit-log lists support `--page-size` (1..1000), `--max-pages` (default 5, `-1` for all), `-o json` and `--file`. Text output shows one line per item; connector reads show the ID, provider, URL and token expiration. Audit-log lines show time, event type, status, user and event description. JSON lists include `{items, truncated}`; raise `--max-pages` when truncated. `audit-logs` exposes indexed filters only: `--event-type`, `--status Success|Failure`, `--user`, `--user-type User|Token|System`, paired `--since` and `--until` dates (`yyyy-MM-dd`, `yyyy-MM-ddTHH:mm:ssZ` or `yyyy-MM-ddTHH:mm:ss.fffZ`). Date-only `--until` covers the whole day.
 
-For export, first list routes, then pass the part after `/rest-api/v1/export/`, replacing placeholders with real keys. Routes vary by server version. Put query parameters after `?` and quote the argument, for example `apiiro export 'applications/<key>/sbom?format=CycloneDx'`. Downloads preserve response bytes and stream to stdout or `--file`; a file is replaced after completion. The default download timeout is 10 minutes; explicit `--timeout <seconds>` overrides it. `-o json` applies to the routes list. These commands require **Full control** permission.
+Choose one export mode: `--repo <key> <sbom|apis|dependencies>`, `--openapi <app>`, or a route. For other exports, first list routes, then pass the part after `/rest-api/v1/export/`, replacing placeholders with real keys. Routes vary by server version. Put query parameters after `?` and quote the argument, for example `apiiro export 'applications/<key>/sbom?format=CycloneDx'`. Downloads preserve response bytes and stream to stdout or `--file`; a file is replaced after completion. The default download timeout is 10 minutes; explicit `--timeout <seconds>` overrides it. `-o json` applies to the routes list. These commands require **Full control** permission.
 
 ## Usage
 
@@ -62,16 +66,16 @@ apiiro api get /rest-api/v1/risks -H "Accept: application/json"  # extra header 
 
 On `The path must start with "/" (got "get")` (older CLI), use `apiiro api <path>` for reads; for writes, ask the user to update the CLI.
 
-For writes, show the user the exact command and ask them to run it in their own terminal:
+Before a write, show the exact command and get the user's approval in chat, then run with `--yes`:
 
 ```bash
-APIIRO_ENABLE_API_CALL=1 apiiro api call /rest-api/v1/applications -d '{"name": "my-app"}'
-APIIRO_ENABLE_API_CALL=1 apiiro api call /rest-api/v1/applications/<key> -X PATCH -d @patch.json
+apiiro api call /rest-api/v1/applications -d '{"name": "my-app"}' --yes
+apiiro api call /rest-api/v1/applications/<key> -X PATCH -d @patch.json --yes
 ```
 
-`apiiro api call` is off by default and requires the exact `<METHOD> <path>` to be typed in a terminal for every request. Do not run it yourself; show the user the exact command and ask them to run it in their own terminal. `-d @-` is unsupported; use inline JSON or `-d @file`.
+Non-GET requests ask before sending: POST, PUT and PATCH ask for y/n; DELETE requires typing the exact `DELETE <path>` in a terminal. `--yes` skips confirmation for all these methods, including DELETE. Always hand every delete command to the user to run; agents must never pass `--yes` on a delete. Without confirmation, nothing is sent (exit 130). `-d @-` is unsupported; use inline JSON or `-d @file`.
 
-Options: `api get` supports `-H, --header "Name: value"` (repeatable) and `-i, --include`. `api call` also supports `-X, --method <POST|PUT|PATCH|DELETE>` and `-d, --data <json|@file>` (default POST when `--data` is given). Both support `--api-url <url>` and `--timeout <seconds>`.
+Options: `api get` supports `-H, --header "Name: value"` (repeatable) and `-i, --include`. `api call` also supports `-X, --method <POST|PUT|PATCH|DELETE>`, `-d, --data <json|@file>` and `--yes` (default POST when `--data` is given). Both support `--api-url <url>` and `--timeout <seconds>`.
 
 Output: the response body goes to stdout, pretty-printed on a terminal and raw when piped, so it composes with `jq`. Exit code 0 for 2xx, 1 otherwise; on failure the error body is printed.
 
@@ -81,6 +85,7 @@ Use these dedicated read commands before constructing a raw request. They need n
 
 ```bash
 apiiro policies --repo my-repo -o json
+apiiro policies --guardian -o json
 apiiro coverage --repo my-repo --max-pages -1
 apiiro coverage --projects
 apiiro coverage --providers
@@ -94,6 +99,7 @@ apiiro reports compliance --framework soc2 --query repo_violations --repo my-rep
 ```
 
 - Policies, repository coverage and issues accept `--repo <name>` or `--repository-key <key>`, and read across the organization when omitted. Policies and coverage select the default monitored branch by name or a specific branch profile by key. Issues span all branches of the selected repository. They do not auto-detect the repository. Ambiguous names require a key.
+- `policies --guardian` reads guidelines and skills as `{guidelines, skills}` and rejects repository scope.
 - Policies return enabled policies as a raw JSON array, without trimming. Text lists name, type, risk level and enabled state. The server has no paging.
 - Coverage defaults to repositories. `--projects` has no repository filter; passing one is an error. `--providers` returns all provider names and rejects repository and paging flags.
 - Repository/project coverage and issues accept `--page-size <1..1000>` (default 100), `--max-pages <count>` (default 5, `-1` for all). JSON is `{items, truncated}`. Fetch more before claiming the list is complete. Empty project pages can precede later results.
@@ -110,19 +116,25 @@ Use `apiiro roles [key]`, `apiiro role-groups [key]` and `apiiro users [id]` for
 
 Roles and role groups have `create --data <json|@file>` and `delete <key>`. Creates return a key, or `{key}` with `-o json`. Role-group updates use `update <key> --data <json|@file>`: name is required; omitted or null description/adminIds/memberIds keep stored values, and [] clears lists.
 
+`role-groups update <key>` also accepts `--add-user <id>` (assigns Member; existing admins must use `--data`) or `--remove-user <id>`. Choose exactly one of these or `--data`. `users --scim-groups` lists with `--page-size` (1..1000, default 100) and `--max-pages` (default 5, -1 for all), returning `{items, truncated}`. With a key it returns server JSON and rejects paging flags. It accepts no user id.
+
 Role updates use `update <key>` with repeatable `--permission Name=Read|Write`, `--assign-group type:groupKey`, `--unassign-group type:groupKey`; type is Idp, Apiiro or Scim. SCIM needs server support and must be enabled. Name, description and scope cannot change after create. Updates run permissions, assignments, then removals; failure stops remaining requests and reports what was applied.
 
-Before create or update, show every change and get the user's approval in chat, then run with `--yes`. Deletes always need the exact key typed in a terminal; ask the user to run them. Deleting a role group also unassigns it from every role. Users have no write commands. Roles need the Roles permission, groups OrganizationalTeams, users Users; Read for reads, Write for writes. For role create and update, the token must also hold every permission and scope the role grants; a token can only grant what it holds.
+Before create or update, show every change and get the user's approval in chat, then run with `--yes`. Deletes require the exact key typed in a terminal; ask the user to run them. Deleting a role group also unassigns it from every role. Users have no write commands. Roles need the Roles permission, groups OrganizationalTeams, users Users; Read for reads, Write for writes. For role create and update, the token must also hold every permission and scope the role grants; a token can only grant what it holds.
 
 ## Dedicated findings and engagements commands
 
 Use `apiiro findings` for manual-assessment findings (`--repository-id <id>`, `--application-id <id>`, `--risk-level <level>`), `apiiro findings upload <file>` for streamed JSON reports, and `apiiro engagements [key]` for engagements. The findings list rejects `--repository-key` and `--remote`. Both lists accept `--page-size` (1–1000) and `--max-pages` (default 5, `-1` for all); `-o json` returns `{items, truncated}`.
 
+`findings --repo <key> --commit <sha>` reads uploaded reports for that commit as server JSON. `findings --matches <provider> --page-size 100 --skip 0` reads one page of manual foreign-entity matches as the server dictionary. Both reject manual-assessment filters and `--max-pages`; `--repo` rejects paging options too. `--repo` and `--commit` go together; `--skip` applies only to `--matches`. Choose one read mode per call.
+
+`findings upload` keeps the generic report mode by default; `--generic` selects it explicitly. Choose one mode per run: `--format sast|sca` sends a legacy report with `scanType` set to Sast or Sca; `--foreign` sends a foreign report; `--general --system <s>` sends general findings with that `systemId`, the file's `findings`, and `replace` (default false); `--match` sends foreign-entity matches. Use the selected API's JSON schema. Other modes return server JSON, or success for an empty response. All modes ask before sending and accept `--yes`.
+
 Engagement lists accept `--type Pentest|General`, `--status Active|Scheduled|InReview|Closed` and `--lead <key>`. Use `engagements create --data <json|@file>` and `engagements update <key> --data <json|@file>` for writes. Update replaces the whole object with PUT; read it first and keep every field the user wants preserved. Required fields are `name`, `type`, `startDate` and `status`.
 
 Before upload, create or update, show the user the exact change and ask for confirmation in chat; after they agree, run the command with `--yes`. Upload confirmation includes the file path and size; uploads use ten minutes unless `--timeout <seconds>` is explicit and print server warnings.
 
-For `apiiro findings delete --system <id> [--finding-id <id>...]` and `apiiro engagements delete <key>`, show the exact command for the user to run in their terminal. They must type the system id or key; there is no `--yes`. `findings delete` deletes findings sent through the legacy general-findings API for that system id. Without a finding id, it targets all legacy findings for that id. Findings sent by `findings upload` or listed by `findings` are stored separately. Success means the request was accepted; the server returns no deletion count, even for an unknown system id. Deleting an engagement also permanently deletes its findings and reports. Keep `findings triage` for SAST triage.
+For `apiiro findings delete --system <id> [--finding-id <id>...]` and `apiiro engagements delete <key>`, show the exact command for the user to run in their terminal. The system id or key must be typed. `findings delete` deletes findings sent through the legacy general-findings API for that system id. Without a finding id, it targets all legacy findings for that id. Findings sent by the default generic `findings upload` mode or listed by `findings` are stored separately. `findings upload --general` writes to the legacy store. Success means the request was accepted; the server returns no deletion count, even for an unknown system id. Deleting an engagement also permanently deletes its findings and reports. Keep `findings triage` for SAST triage.
 
 ## When to use this instead of a dedicated command
 

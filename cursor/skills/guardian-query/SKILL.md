@@ -18,6 +18,7 @@ Auto-detects the current git repository for context (like `risks` does). No need
 If the question is clearly about the org as a whole (e.g. "top risks last week", "what are our policies"), use `--global`. If it's unclear, ask the user: _"Should I scope this to the current repo, or across your whole org?"_
 
 ```bash
+apiiro ask                                    # Interactive chat; empty line or EOF exits
 apiiro ask "what risks exist in this repo"
 apiiro ask "deep analysis of auth flow" --model normal
 apiiro ask "what is STRIDE?" --global          # General security question
@@ -27,6 +28,8 @@ apiiro ask "detailed analysis" --timeout 120   # wait longer between responses
 apiiro ask "what risks exist here" --remote gh  # use the 'gh' remote, not origin
 apiiro ask "risk analysis" -f analysis.md
 ```
+
+Chat keeps the conversation id between questions.
 
 On `unknown command 'ask'` (older CLI), use `apiiro guardian query` with the same arguments.
 

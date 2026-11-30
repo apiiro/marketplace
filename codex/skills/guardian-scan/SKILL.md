@@ -16,6 +16,8 @@ apiiro scans trigger --type quick --scanners oss package.json bun.lock --yes
 apiiro scans trigger --type quick --staged --scanners secrets,oss --yes
 apiiro scans trigger --type quick --yes             # All four scanners
 apiiro scans --config                              # Quick-scan configuration
+apiiro scans --executions --repository-key <key> -o json # Quick-scan executions
+apiiro scans --pr-risks --repository-key <key> --created-after 2026-11-01 -o json # Pull-request risk counts
 ```
 
 Scanners: `secrets,oss,ai-sast,iac` (default: all four). Choose one scanner, or include both `secrets` and `oss` with optional `ai-sast` and `iac`. AI SAST can take minutes. Files default to git-changed files; `--staged` reads staged files. Requires a git repository with a remote. `--staged` and IDE scans skip unmonitored repositories before uploading file contents; a scan run by hand also covers unmonitored repositories (for example an open-source project under evaluation), and a repository Apiiro does not know needs an organization-wide user scope. Skipped scans print a reason.
@@ -27,6 +29,8 @@ Triggers ask for confirmation every time. Ask the user before running a write, t
 ### Commit Scanning
 
 Commits made by a coding agent are scanned by the Apiiro prevention hooks (`apiiro init`, or `apiiro hooks <agent> install`). The git `pre-commit` hook that earlier versions installed is retired: `apiiro hooks update` and `apiiro uninstall` remove it and restore any hook it ran in front of. To scan staged files from a git hook of your own, run `apiiro fast-scan all --staged`; it exits 0 when the scan cannot run, so the commit goes through.
+
+`--executions` and `--pr-risks` are read-only modes. Choose one mode per run; they take no scan id, configuration or scan-result flags. `--executions` requires `--repository-key` or `--created-after <iso>`. `--pr-risks` requires `--repository-key`: repeat `--release-key <key>` to read details, or choose exactly one of repeatable `--base-commit <sha>`, `--created-after <iso>` or `--closed-after <iso>` to read counts. `--created-before <iso>` requires `--created-after`. Dates must be ISO dates. Details accept only release keys as filters. Each mode returns one server page; pass its continuation token with `--next <token>` to read the next page.
 
 ## Diff, Pull-request and Build Scans
 

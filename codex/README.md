@@ -248,6 +248,8 @@ apiiro scans <id> --type pr --wait              # Wait for pull-request results
 apiiro scans <id> --type build                  # Build scan results
 apiiro scans <id> --legacy                     # V1 diff results (also supported for pr)
 apiiro scans --config --git-url https://github.com/org/repo
+apiiro scans --executions --repository-key <key> -o json # Quick-scan executions
+apiiro scans --pr-risks --repository-key <key> --created-after 2026-11-01 -o json # Pull-request risk counts
 
 apiiro scans trigger -b main -c feature-branch -r https://github.com/org/repo --wait --yes
 apiiro scans trigger --type diff -b <base-sha> -c <candidate-sha> \
@@ -256,6 +258,8 @@ apiiro scans trigger --type pr --pr 42 -r https://github.com/org/repo --wait --y
 apiiro scans trigger --type build --commit <40-character-sha> --branch main --directory src --yes
 apiiro scans trigger --finish-upload <id> --type pr --yes
 ```
+
+`--executions` requires `--repository-key` or `--created-after <iso>`. `--pr-risks` requires `--repository-key` and exactly one of repeatable `--base-commit <sha>`, `--created-after <iso>` or `--closed-after <iso>` for counts. With repeatable `--release-key <key>`, it reads details instead and accepts no count filters. `--created-before <iso>` requires `--created-after`. Dates must be ISO dates. These modes return one server page; pass its continuation token with `--next <token>` to read the next page.
 
 Triggers ask for confirmation every time; `--yes` skips the question for automation. The default type is `diff`. Repository URLs are detected from git when `-r, --repository-url` is omitted. Diff triggers also support `-i, --interactive`, `--baseline-type` and `--candidate-type` (`Branch`, `Tag`, `Commit`), `--wait-external`, `--legacy`, and `--no-wait`. Pull-request and build triggers support `--wait`. `--wait-external` applies to diff and pull-request triggers. `--finish-upload` applies to diff and pull-request scans that wait for external findings.
 
@@ -397,8 +401,15 @@ Each write shows the change and asks before it sends. `--yes` sends without aski
 ```bash
 apiiro findings --repository-id <id> --application-id <id> --risk-level High -o json
 apiiro findings --page-size 100 --max-pages -1
+apiiro findings --repo <key> --commit <sha>       # Uploaded reports for one repository and commit
+apiiro findings --matches Checkmarx --page-size 100 --skip 0 # One page of manual matches
 apiiro findings upload report.json
 apiiro findings upload report.json --yes -o json
+apiiro findings upload report.json --format sast       # Also accepts sca
+apiiro findings upload report.json --generic
+apiiro findings upload report.json --foreign
+apiiro findings upload general.json --general --system <id>
+apiiro findings upload matches.json --match
 apiiro findings delete --system <id> --finding-id <id> --finding-id <other-id>
 apiiro findings delete --system <id>
 apiiro engagements --type Pentest --status Active --lead <key> -o json
@@ -410,11 +421,13 @@ apiiro engagements delete <key>
 
 `findings` lists manual-assessment findings. Its optional filters are `--repository-id`, `--application-id` and `--risk-level`. The list rejects `--repository-key` and `--remote`. Omitted filters leave the list organization-wide within your access scope. `engagements` lists or reads one key. List filters are `--type Pentest|General`, `--status Active|Scheduled|InReview|Closed` and `--lead <key>`. Both lists support `--page-size` (1–1000, default 100) and `--max-pages` (default 5, `-1` for all). JSON lists contain `{items, truncated}`; text output says when the page limit leaves more results. Both support `-o json` and `-f <path>`.
 
-`findings upload` streams the file as a JSON request body and prints server warnings. Reports require `scanId`, `scanProjectName`, `providerName` and `providerId`; the server validates the report. Uploads use a ten-minute timeout unless you pass `--timeout <seconds>`. The confirmation shows the file path and size. `--yes` skips this confirmation.
+`findings --repo <key> --commit <sha>` reads uploaded reports for that commit and prints server JSON. `findings --matches <provider>` prints one page of manually matched foreign entities as the server dictionary; use `--page-size` (default 100) and `--skip` (default 0) for paging. These modes reject manual-assessment filters and `--max-pages`; `--repo` also rejects paging options. `--repo` and `--commit` go together, and `--skip` requires `--matches`. Choose one read mode per call.
+
+`findings upload` defaults to streaming a generic JSON report and printing server warnings. `--generic` selects that same mode. Choose at most one mode: `--format sast|sca` sends a legacy SAST or SCA report with the matching `scanType`; `--foreign` sends a foreign report; `--general --system <id>` sends general findings with that `systemId`, the file's `findings`, and `replace` (default false); `--match` sends foreign-entity matches. Each file must follow the selected API schema. Other modes print the server response as JSON, or a success message for an empty response. For the default generic mode, reports require `scanId`, `scanProjectName`, `providerName` and `providerId`; the server validates the report. Uploads use a ten-minute timeout unless you pass `--timeout <seconds>`. The confirmation shows the file path and size. `--yes` skips this confirmation.
 
 Engagement create and update accept inline JSON or `--data @file` and ask before sending (`--yes` skips). Required fields are `name`, `type`, `startDate` and `status`. Optional fields include `externalUrl`, `summary`, `scope` (`applicationKeys` and `repositoryKeys` arrays), `endDate`, `tags`, `engagementLeadKey`, `provider` and `attachments`. **Update uses PUT to replace the whole engagement; omitted fields are reset.** Read the current engagement first and include all fields you want to keep.
 
-Both delete commands always require typing the exact system id or engagement key in a terminal and have no `--yes`. `findings delete` deletes findings sent through the legacy general-findings API for the given system id. Without `--finding-id`, it targets **all legacy findings for that system id**. Findings sent by `findings upload` or listed by `findings` are stored separately. Success means the request was accepted; the server returns no deletion count, even for an unknown system id. Engagement delete permanently removes the engagement **and its findings and reports**. Without confirmation, nothing is sent (exit 130).
+Both delete commands require typing the exact system id or engagement key in a terminal unless `--yes` is passed. `findings delete` deletes findings sent through the legacy general-findings API for the given system id. Without `--finding-id`, it targets **all legacy findings for that system id**. With `--yes`, that whole-system delete also needs `--all`. Findings sent by the default generic `findings upload` mode or listed by `findings` are stored separately. `findings upload --general` writes to the legacy store. Success means the request was accepted; the server returns no deletion count, even for an unknown system id. Engagement delete permanently removes the engagement **and its findings and reports**. Without confirmation, nothing is sent (exit 130).
 
 ### Inventory
 
@@ -440,7 +453,7 @@ apiiro artifacts --container-images              # Container images from the v1 
 apiiro artifacts --import <import-id>            # SBOM import status
 apiiro artifacts import --file sbom.json --version 1.0 --name my-sbom --yes
 apiiro artifacts import --file sbom.json --version 2.0 --artifact <artifact-id> --yes
-apiiro artifacts delete <artifact-id>            # Permanently delete an SBOM artifact; type its ID to confirm
+apiiro artifacts delete <artifact-id>            # Permanently delete an SBOM artifact; type its ID to confirm, or pass --yes --all
 apiiro artifacts delete <artifact-id> --version <version-id>
 apiiro artifacts delete <artifact-id> -o json     # {"id":"...","version":null,"deleted":true}
 apiiro secrets update <sha> --validity invalid --reason "Rotated"   # valid, invalid, or auto to clear the override
@@ -448,7 +461,7 @@ apiiro contributors                              # Contributors (5 pages by defa
 apiiro contributors --export -f contributors.jsonl                  # Every contributor as JSON Lines
 ```
 
-`inventory <item-key>`, `--type module`, `--deleted`, `--secret`, `inventory sbom` and `contributors <key>` print the API's JSON. Artifact lists take `--page-size` 1–200 (default 100). `--risks` requires an artifact ID; text rows show risk ID, rule name and risk level. `--container-images` uses the v1 container image list; text rows show ID, image ID and type. Both support `--max-pages`, `-o json` (`items` and `truncated`) and `-f`. Container images use offset paging and accept only the paging and output options; the default artifact list uses v2. New artifact imports take `--name` and optional `--application-id`; existing artifacts take `--artifact`. SBOM imports stream from disk and accept files up to 512 MB. Imports ask before sending unless `--yes` is present. Artifact commands accept `-o json` and `-f <output-path>` before or after the subcommand; import uses `--file` for the SBOM input and `-f`/`--output-file` for saved output. `artifacts delete` works only on SBOM artifacts and permanently deletes their versions, dependencies and findings. With `--version`, it deletes only that version and names it in the confirmation prompt. Empty artifact IDs and versions are rejected before confirmation. Delete JSON includes `id`, `version` (null for the whole artifact), and `deleted: true`. In JSON, `"truncated": true` means the list stopped at `--max-pages`; raise it to fetch more. `secrets update` asks before it sends, like `risks update`, and changes every occurrence of the same secret value. `apiiro contributors` needs the contributors API enabled for your organization. API keys need "Inventory management" for inventory lists, `--deleted`, `--secret` and SBOMs, with write access for `secrets update`, and "Full control" for `inventory <item-key>`, `--type module` and `contributors`.
+`inventory <item-key>`, `--type module`, `--deleted`, `--secret`, `inventory sbom` and `contributors <key>` print the API's JSON. Artifact lists take `--page-size` 1–200 (default 100). `--risks` requires an artifact ID; text rows show risk ID, rule name and risk level. `--container-images` uses the v1 container image list; text rows show ID, image ID and type. Both support `--max-pages`, `-o json` (`items` and `truncated`) and `-f`. Container images use offset paging and accept only the paging and output options; the default artifact list uses v2. New artifact imports take `--name` and optional `--application-id`; existing artifacts take `--artifact`. SBOM imports stream from disk and accept files up to 512 MB. Imports ask before sending unless `--yes` is present. Artifact commands accept `-o json` and `-f <output-path>` before or after the subcommand; import uses `--file` for the SBOM input and `-f`/`--output-file` for saved output. `artifacts delete` works only on SBOM artifacts and permanently deletes their versions, dependencies and findings. It asks for the artifact ID typed in a terminal unless `--yes` is passed. With `--version`, it deletes only that version and names it in the confirmation prompt. With `--yes` and no `--version`, pass `--all` to delete the whole artifact. Empty artifact IDs and versions are rejected before confirmation. Delete JSON includes `id`, `version` (null for the whole artifact), and `deleted: true`. In JSON, `"truncated": true` means the list stopped at `--max-pages`; raise it to fetch more. `secrets update` asks before it sends, like `risks update`, and changes every occurrence of the same secret value. `apiiro contributors` needs the contributors API enabled for your organization. API keys need "Inventory management" for inventory lists, `--deleted`, `--secret` and SBOMs, with write access for `secrets update`, and "Full control" for `inventory <item-key>`, `--type module` and `contributors`.
 
 ### Policies, coverage, issues and reports
 
@@ -457,6 +470,7 @@ These commands read data without confirmation prompts. Each supports `-o json|te
 ```bash
 apiiro policies                                  # All enabled policies, no server paging
 apiiro policies --repo my-repo -o json            # Raw policy array, all fields preserved
+apiiro policies --guardian -o json                # Guardian guidelines and skills
 apiiro coverage                                  # Repository scanner coverage
 apiiro coverage --repo my-repo --page-size 100 --max-pages -1
 apiiro coverage --projects                       # External scanner projects; no repository filter
@@ -472,6 +486,8 @@ apiiro reports compliance --framework soc2 --query control_summary --limit 20
 apiiro reports compliance --framework soc2 --query repo_violations --repo my-repo
 ```
 
+`policies --guardian` reads guidelines and skills as `{guidelines, skills}` and accepts no repository scope.
+
 `policies`, repository `coverage`, and `issues` accept `--repo <name>` or `--repository-key <key>`. Policies and coverage select the default monitored branch by name or a specific branch profile by key; issues span all repository branches. Without either, they read across the organization. Ambiguous names need `--repository-key`. They do not auto-detect a repository. `coverage --projects --repo` is an error; `--providers` accepts no repository or paging flags.
 
 Repository and project coverage and issues use `--page-size <1..1000>` (default 100) and `--max-pages <count>` (default 5; `-1` for all). JSON is `{items, truncated}`; text says when more items exist. Project pages can be empty while more pages exist. Issues can change during paging, so an updated issue may be skipped. Policies and provider names return their full raw arrays in JSON and have no paging flags. Issues expose only indexed filters: repository, issue ID and open/closed state.
@@ -485,6 +501,7 @@ Reports require Guardian enabled and use your own credentials. Report data can b
 ```bash
 apiiro applications --page-size 100 --max-pages 5 -o json
 apiiro applications <key>
+apiiro applications <key> --tags -o json
 apiiro applications create --data @application.json
 apiiro applications update <key> --set name=Payments --set businessImpact=High --set-json isInternetFacing=true --add-tag team:payments --remove-tag old
 apiiro applications delete <key>
@@ -495,7 +512,7 @@ apiiro application-groups update <key> --data @group.json
 apiiro application-groups delete <key>
 ```
 
-Lists default to 100 items per page and 5 pages; `--max-pages -1` fetches all pages. JSON includes `items` and `truncated`; raise `--max-pages` when truncated. Create and update ask before sending; `--yes` skips that question. Deletes always require the exact key typed in a terminal. `--set` always sends a string; repeatable `--set-json field=json` parses JSON and rejects invalid JSON. Application updates send one JSON Patch; a partial update reports failed fields and exits non-zero. Group updates replace the full body and require at least one application key.
+Lists default to 100 items per page and 5 pages; `--max-pages -1` fetches all pages. JSON includes `items` and `truncated`; raise `--max-pages` when truncated. Create and update ask before sending; `--yes` skips that question. Deletes require the exact key typed in a terminal unless `--yes` is passed. `--set` always sends a string; repeatable `--set-json field=json` parses JSON and rejects invalid JSON. Application updates send one JSON Patch; a partial update reports failed fields and exits non-zero. Group updates replace the full body and require at least one application key.
 ### OSS, Incidents, Feed and Custom Advisories
 
 Read vulnerability and package content, security incidents, and the security feed. API keys need "Full control" read permission; advisory writes need write permission. Custom advisories require the CustomAdvisories feature enabled for your organization.
@@ -513,7 +530,7 @@ apiiro feed --questions --type Announcement     # Feed rules; also Manual or See
 apiiro advisories                               # Custom advisory list
 apiiro advisories <id>                          # One custom advisory
 apiiro advisories update --input advisory.json  # Create or replace, asks before sending
-apiiro advisories delete <id>                   # Requires typing the ID in a terminal
+apiiro advisories delete <id>                   # Requires typing the ID unless --yes is passed
 ```
 
 All these commands accept `-o json|text` (default text) and `-f <file>` for output. CVE IDs are uppercased before lookup. `oss --license` requires a package URL; JSON includes full license text, while text includes it only with `--full`.
@@ -522,7 +539,7 @@ Lists fetch up to 5 pages by default. Use `--page-size <size>` (default 100; max
 
 Feed `--repo`, `--application` and `--team` take keys and scope the counts; they do not hide items. `--status` accepts `ForYou`, `Followed` or `Dismissed`; the server defaults to `ForYou`, which includes followed items. `--questions` is unpaged, accepts `--status` and `--type Manual|Seed|Announcement`, and rejects key and paging flags. Its JSON is the raw rule array; text shows a short summary without `insightPredicate` or `ruleTarget`.
 
-`advisories update --input <file.json>` takes a JSON object with `advisoryId` and the advisory fields. It creates a new ID or **replaces the whole existing advisory**: omitted fields reset, and affected packages are re-scored. The server validates the body. Use `--yes` to skip update confirmation. `--input` is separate from the `-f` output path. Delete also re-scores packages, requires the exact ID typed in a terminal, and has no `--yes` option. Both operations send nothing when confirmation is refused.
+`advisories update --input <file.json>` takes a JSON object with `advisoryId` and the advisory fields. It creates a new ID or **replaces the whole existing advisory**: omitted fields reset, and affected packages are re-scored. The server validates the body. Use `--yes` to skip update confirmation. `--input` is separate from the `-f` output path. Delete also re-scores packages and requires the exact ID typed in a terminal unless `--yes` is passed. Both operations send nothing when confirmation is refused.
 
 ### Connectors, Audit Logs and Export
 
@@ -535,13 +552,15 @@ apiiro audit-logs --status Failure --since 2026-11-01 --until 2026-11-08
 apiiro export                                          # List available routes
 apiiro export repositories --file repositories.json     # Stream an export to a file
 apiiro export repositories/<key>/apis                   # Stream to stdout
+apiiro export --repo <key> sbom                         # Also apis, dependencies
+apiiro export --openapi <app> --file openapi.json
 ```
 
 Connector writes require a token from `APIIRO_CONNECTOR_TOKEN` or piped stdin with `--token-stdin` (which takes precedence and removes the trailing newline). Tokens cannot be passed as command arguments. Writes ask before sending; `--yes` skips the prompt. For piped stdin, use `--token-stdin --yes` after approving the change. The token is excluded from prompts and output. Creation supports `--type github|gitlab|bitbucket|azureDevops`, `--url`, optional `--description` and `--token-expiration-date` (ISO date). `--username` is required for `bitbucket` and `azureDevops`. Creation requires a server version that supports connector creation; older servers return a clear error. `connectors update <id>` changes the token and optional expiration date only; `-o json` returns `{id, tokenUpdated: true}`.
 
 `audit-logs` supports `--event-type`, `--status Success|Failure`, `--user`, `--user-type User|Token|System`, and paired `--since` / `--until` dates (`yyyy-MM-dd`, `yyyy-MM-ddTHH:mm:ssZ` or `yyyy-MM-ddTHH:mm:ss.fffZ`). Date-only `--until` includes the whole day. The filters use indexed fields. Connector and audit-log lists fetch up to 5 pages by default. Both support `--page-size 1..1000` and `--max-pages <count>` (`-1` for all). Text output shows one line per item; connector reads show the ID, provider, URL and token expiration. Audit-log lines show time, event type, status, user and event description. JSON output includes `{items, truncated}`; `truncated: true` means more pages may exist. Lists and individual connector reads support `-o json` and `--file`.
 
-`export` lists the routes available on your server, so the list can differ between versions. Pass the part after `/rest-api/v1/export/`, replacing any placeholders with real keys. Route segments are encoded separately. Put query parameters after `?` and quote the argument, for example `apiiro export 'applications/<key>/sbom?format=CycloneDx'`. Export responses stream directly to stdout or `--file`, with a 10-minute timeout by default; `--timeout <seconds>` overrides it. A file is replaced only after the download completes. `-o json` applies to the routes list; route downloads keep the response bytes. These commands require a token with **Full control** permission.
+`export --repo <key> <sbom|apis|dependencies>` and `export --openapi <app>` select common routes. Choose one export mode per run. `export` lists the routes available on your server, so the list can differ between versions. Pass the part after `/rest-api/v1/export/`, replacing any placeholders with real keys. Route segments are encoded separately. Put query parameters after `?` and quote the argument, for example `apiiro export 'applications/<key>/sbom?format=CycloneDx'`. Export responses stream directly to stdout or `--file`, with a 10-minute timeout by default; `--timeout <seconds>` overrides it. A file is replaced only after the download completes. `-o json` applies to the routes list; route downloads keep the response bytes. These commands require a token with **Full control** permission.
 
 ### Roles, role groups and users
 
@@ -558,20 +577,26 @@ apiiro role-groups                                 # List groups
 apiiro role-groups <key>                           # Read a group (JSON)
 apiiro role-groups create --data '{"name":"Platform","adminIds":["admin@example.com"],"memberIds":["member@example.com"]}'
 apiiro role-groups update <key> --data '{"name":"Platform","memberIds":[]}'
+apiiro role-groups update <key> --add-user <id>      # Add as Member
+apiiro role-groups update <key> --remove-user <id>
 apiiro role-groups delete <key>
 apiiro users                                       # List users in role groups
 apiiro users 'member@example.com'                   # Read group membership (JSON)
+apiiro users --scim-groups                         # List SCIM groups
+apiiro users --scim-groups <key>                   # Read a SCIM group
 ```
 
 Lists use `--page-size <1..1000>` (default 100) and `--max-pages <count>` (default 5; `-1` fetches all). JSON list output (`-o json`) is `{items, truncated}`; text output warns when more results may exist. Lists contain `{key, name}` for roles and groups, and `{userId}` for users. User details contain `{userId, groups:[{groupKey, userRole}]}`. Users outside every role group return “No user <id> in any role group.”
 
-Create and update ask before sending; `--yes` skips the prompt. `--data` accepts inline JSON or `@file`. Creates return the new key (text) or `{key}` (`-o json`). Delete always requires typing the key in a terminal. Deleting a role group also unassigns it from every role. Commands support `-o json` and `-f <path>`.
+Create and update ask before sending; `--yes` skips the prompt. `--data` accepts inline JSON or `@file`. Creates return the new key (text) or `{key}` (`-o json`). Delete requires typing the key in a terminal unless `--yes` is passed. Deleting a role group also unassigns it from every role. Commands support `-o json` and `-f <path>`.
+
+`role-groups update` takes exactly one of `--data`, `--add-user` or `--remove-user`. Adding a user assigns the Member role; existing admins must change roles through `--data`. `users --scim-groups` accepts `--page-size` (1..1000, default 100) and `--max-pages` (default 5, -1 for all) and returns `{items, truncated}`. With a group key it returns server JSON and rejects paging flags. It accepts no user id.
 
 Roles require a name and permissions on create. A null scope grants global scope; scope can restrict applications, repositories and organizational teams. Optional `description`, `idpGroupIds` and `apiiroGroupIds` are accepted. Newer servers also support `scimGroupIds` and scope fields `applicationGroupKeys` and `connectorIds`. SCIM support depends on the server version and whether it is enabled for your organization.
 
 Role updates accept repeatable `--permission Name=Read|Write`, `--assign-group type:groupKey` and `--unassign-group type:groupKey`, with type `Idp`, `Apiiro` or `Scim`. At least one flag is required. Name, description and scope cannot be changed after create. Requests run one at a time: permissions first, assignments next, removals last. On failure, the command stops and reports which changes were already applied; earlier changes stay applied.
 
-Role-group updates require `name`. Omitted or null `description`, `adminIds` and `memberIds` keep their stored values; `[]` clears an admin or member list. Roles need the Roles access-token permission, role groups need OrganizationalTeams, and users need Users; reads require Read and writes require Write. For role create and update, the token must also hold every permission and scope the role grants; a token can only grant what it holds.
+Role-group updates with `--data` require `name`. Omitted or null `description`, `adminIds` and `memberIds` keep their stored values; `[]` clears an admin or member list. Roles need the Roles access-token permission, role groups need OrganizationalTeams, and users need Users; reads require Read and writes require Write. For role create and update, the token must also hold every permission and scope the role grants; a token can only grant what it holds.
 
 ### Explorer
 
@@ -579,11 +604,15 @@ Run a read-only ApiiroQL query across your organization. The server validates th
 
 ```bash
 apiiro explorer "<ApiiroQL>" --type RepositoryProfile
+apiiro explorer "<ApiiroQL>" --type RepositoryProfile --validate
+apiiro explorer --recent -o json
 apiiro explorer "<ApiiroQL>" --type RiskTriggerSummary --columns name,url -o json
 apiiro explorer "<ApiiroQL>" --type RepositoryProfile --max-pages -1 -f results.json -o json
 ```
 
-`--type` is required (for example, `RepositoryProfile`, `RiskTriggerSummary`, `ApiElement`, or `DependencyDeclaration`). `--limit` caps matching rows processed by the query (1..100000, default 1000). `--columns` keeps comma-separated column keys locally; empty keys are rejected before submission, and an unknown key lists the valid keys. Available columns depend on the query.
+`--validate` checks a query without executing it and returns server JSON; it requires the query and `--type`. `--recent` returns recent queries as JSON and takes neither a query nor `--type`. These modes are mutually exclusive and reject result paging, column and wait flags.
+
+For query execution, `--type` is required (for example, `RepositoryProfile`, `RiskTriggerSummary`, `ApiElement`, or `DependencyDeclaration`). `--limit` caps matching rows processed by the query (1..100000, default 1000). `--columns` keeps comma-separated column keys locally; empty keys are rejected before submission, and an unknown key lists the valid keys. Available columns depend on the query.
 
 The command submits the query, waits for completion, then fetches result pages. `--wait` caps the wait (default 300 seconds). On timeout, the error includes the query ID and says it is still running. `--page-size` defaults to 100 (maximum 1000); `--max-pages` defaults to 5, or `-1` for all pages within the query's limit. A concurrency limit error includes the server's retry delay when supplied; the command does not resubmit automatically.
 
@@ -594,6 +623,7 @@ The command submits the query, waits for completion, then fetches result pages. 
 ```bash
 apiiro teams --page-size 100 --max-pages 5 -o json
 apiiro teams <key>
+apiiro teams <key> --tags -o json
 apiiro teams create --data @team.json
 apiiro teams update <key> --set name=Payments --set parentKey=parent-team --add-tag owner:payments --remove-tag old
 apiiro teams delete <key>
@@ -606,6 +636,7 @@ Teams page, update and delete like applications. Text shows the key, name and pa
 ```bash
 apiiro repositories --page-size 100 --max-pages 5 -o json
 apiiro repositories <key-or-name>
+apiiro repositories <key> --tags -o json
 apiiro repositories https://github.com/org/repo
 apiiro repositories --detect                 # Detect and verify the current repo
 apiiro repositories --clear                  # Clear this repo's cached detection
@@ -627,13 +658,18 @@ apiiro scm-repositories update <scm-key> --monitor-branch main
 apiiro scm-repositories update <scm-key> --unmonitor-branch old
 apiiro scm-repositories update <scm-key> --add-tag team:payments
 apiiro scm-repositories update <scm-key> --remove-tag team
+apiiro scm-repositories update <scm-key> --monitor-suggested
+apiiro scm-repositories update <scm-key> --unmonitor-not-suggested
+apiiro scm-repositories update --sync https://github.com/acme/payment-service
 ```
 
 `repositories` lists monitored branch profiles. A URL (including `git@` and `ssh://` URLs) filters by exact repository URL. Azure DevOps SSH URLs and Bitbucket Server SSH URLs on port 7999 are converted to their repository web URLs. Other values try a key first, then an exact name after a 404. A key lookup prints the API's JSON object. `scm-repositories` lists SCM records; a value first tries an SCM key and prints its tags (a JSON array with `-o json`), then searches by name after a 404. A name matches part of the name, without case, and `--tag name:value` lists the records that carry that tag (split on the first `:`). A name or key lookup with no matches exits 1; an empty tag search prints `0 SCM repository(s)` and exits 0. A key that starts with `-` goes after `--`, for example `apiiro repositories -- -AbC123`.
 
 Lists default to 100 items per page and 5 pages; `--max-pages -1` fetches all pages. JSON lists include `items` and `truncated`. `--tag` cannot be combined with a repository argument. `--detect` and `--clear` take no repository argument and no paging flags; `--global` requires `--clear`. Detection failures exit 2.
 
-`repositories update` (also `repos update`) and `scm-repositories update` use the same SCM repository key, options and SCM routes. Updates take exactly one change per run and ask before sending; `--yes` skips the question. `--add-tag` uses the same `name:value` form as `--tag`. Updates print the response JSON, or a success message for an empty response.
+`applications <key> --tags`, `teams <key> --tags` and `repositories <key> --tags` read tags as JSON. Each requires an exact key.
+
+`repositories update` (also `repos update`) and `scm-repositories update` share the existing monitoring and tag options and SCM routes. `scm-repositories update` also accepts `--monitor-suggested` or `--unmonitor-not-suggested` with a key, or `--sync <repository-url>` without a key. Sync requires a non-empty URL and sends `{repositoryUrl}`. Updates take exactly one change per run and ask before sending; `--yes` skips the question. `--add-tag` uses the same `name:value` form as `--tag`. Updates print the response JSON, or a success message for an empty response.
 
 ### AutoFix
 
@@ -679,7 +715,7 @@ apiiro api call /rest-api/v1/applications/<key> -X PATCH -d @patch.json
 apiiro api get /rest-api/v1/risks -i                           # include response status + headers
 ```
 
-Writes are off until you set `APIIRO_ENABLE_API_CALL=1`. Each write asks a person to type the exact `<METHOD> <path>` in a terminal; no flag skips this step. `-d @-` is unsupported because stdin is needed for confirmation; use inline JSON or `-d @file`. Transient retries are GET-only.
+Non-GET requests ask before sending: POST, PUT and PATCH ask for y/n; DELETE requires typing the exact `DELETE <path>` in a terminal. `--yes` skips confirmation for all these methods, including DELETE. Without confirmation, nothing is sent (exit 130). `-d @-` is unsupported because stdin is needed for confirmation; use inline JSON or `-d @file`. Transient retries are GET-only.
 
 The response body goes to stdout (raw when piped, so it composes with `jq`); exit code is 0 for 2xx and 1 otherwise. The old `apiiro api <path>` form still works but is deprecated.
 
@@ -699,12 +735,15 @@ apiiro threat-model "Migrate sessions to JWT" -f threat-report.md
 Query Apiiro's AI agent for security analysis and insights. Agent skill: `guardian-query`.
 
 ```bash
+apiiro ask                                    # Interactive chat; empty line or EOF exits
 apiiro ask "what risks exist in this repo"
 apiiro ask "deep analysis of auth flow" --model normal
 apiiro ask "what is STRIDE?" --global
 apiiro ask "detailed analysis" --timeout 120
 apiiro ask "what risks exist here" --remote gh   # detect via a non-origin remote
 ```
+
+Chat keeps the conversation id between questions. Single-question calls keep their existing behavior.
 
 ### Secure Prompt
 

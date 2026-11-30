@@ -79,7 +79,7 @@ apiiro artifacts delete <artifact-id> -o json     # id, version (null for whole 
 
 `--risks` requires an artifact ID. `--container-images` selects the v1 container image list and accepts paging and output options only. Both return text rows by default, or `items` and `truncated` with `-o json`. Use `--page-size` (1–200) and `--max-pages` to control paging. SBOM imports stream files up to 512 MB.
 
-Importing asks before sending; use `--yes` only after the user approves the exact command. `artifacts delete` is for SBOM artifacts only and permanently deletes versions, dependencies and findings. Like `api call`, always hand the delete command to the user to run in a terminal and type the artifact ID. Agents must never answer this prompt or bypass it.
+Importing asks before sending; use `--yes` only after the user approves the exact command. `artifacts delete` is for SBOM artifacts only and permanently deletes versions, dependencies and findings. Like `api call`, always hand the delete command to the user to run in a terminal and type the artifact ID. Agents must never answer this prompt or pass `--yes` on a delete.
 
 Artifact commands accept `-o json` and `-f <output-path>` before or after the subcommand. Import uses `--file` for the SBOM input and `-f`/`--output-file` for saved output. With `--version`, delete removes only that version and names it in the confirmation prompt. Empty artifact IDs and versions fail before confirmation.
 
@@ -109,7 +109,7 @@ Lists default to `--page-size 100 --max-pages 5`. Max page size: 100 for inciden
 
 Feed key flags scope counts and do not hide items. Status is `ForYou|Followed|Dismissed`; the server default `ForYou` includes followed items. `--questions` accepts status and `--type Manual|Seed|Announcement`, rejects paging and key flags, and returns a raw array in JSON. Text leaves out `insightPredicate` and `ruleTarget`.
 
-Advisory update creates or replaces the whole advisory: omitted fields reset and affected packages are re-scored. The input must contain `advisoryId`; the server validates the other fields. Update accepts `--yes`. As with secret writes, show the exact update and get approval in chat before using `--yes`. Deletion requires the user to type the exact advisory ID in a terminal and has no `--yes`. Show the delete command for the user to run. Both writes send nothing without confirmation. `--input` reads the body; `-f` saves the output.
+Advisory update creates or replaces the whole advisory: omitted fields reset and affected packages are re-scored. The input must contain `advisoryId`; the server validates the other fields. Update accepts `--yes`. As with secret writes, show the exact update and get approval in chat before using `--yes`. Deletion requires the exact advisory ID typed in a terminal. Show the delete command for the user to run. Both writes send nothing without confirmation. `--input` reads the body; `-f` saves the output.
 
 ## Choosing the right command
 
@@ -130,6 +130,7 @@ Only run writes when the user asks. Show the exact create or update command, get
 ```bash
 apiiro applications --page-size 100 --max-pages 5 -o json
 apiiro applications <key>
+apiiro applications <key> --tags -o json
 apiiro applications create --data @application.json
 apiiro applications update <key> --set name=Payments --set businessImpact=High --set-json isInternetFacing=true --add-tag team:payments --remove-tag old
 apiiro applications delete <key>
@@ -140,13 +141,14 @@ apiiro application-groups update <key> --data @group.json
 apiiro application-groups delete <key>
 ```
 
-Lists default to 100 items per page and 5 pages; `--max-pages -1` fetches all pages. JSON includes `items` and `truncated`; raise `--max-pages` when truncated. Create and update ask before sending; `--yes` skips that question. Deletes always require the exact key typed in a terminal. Application updates send one JSON Patch; a partial update reports failed fields and exits non-zero. Group updates replace the full body and require at least one application key.
+Lists default to 100 items per page and 5 pages; `--max-pages -1` fetches all pages. JSON includes `items` and `truncated`; raise `--max-pages` when truncated. Create and update ask before sending; `--yes` skips that question. Deletes require the exact key typed in a terminal; hand the delete command to the user to run. Application updates send one JSON Patch; a partial update reports failed fields and exits non-zero. Group updates replace the full body and require at least one application key.
 
 ## Teams
 
 ```bash
 apiiro teams --page-size 100 --max-pages 5 -o json
 apiiro teams <key>
+apiiro teams <key> --tags -o json
 apiiro teams create --data @team.json
 apiiro teams update <key> --set name=Payments --set parentKey=parent-team --add-tag owner:payments --remove-tag old
 apiiro teams delete <key>
@@ -159,6 +161,7 @@ Teams page, update and delete like applications. Text shows the key, name and pa
 ```bash
 apiiro repositories --page-size 100 --max-pages 5 -o json
 apiiro repositories <key-or-name>
+apiiro repositories <key> --tags -o json
 apiiro repositories https://github.com/org/repo
 apiiro repositories --detect                 # Detect and verify the current repo
 apiiro repositories --clear                  # Clear this repo's cached detection
@@ -180,12 +183,17 @@ apiiro scm-repositories update <scm-key> --monitor-branch main
 apiiro scm-repositories update <scm-key> --unmonitor-branch old
 apiiro scm-repositories update <scm-key> --add-tag team:payments
 apiiro scm-repositories update <scm-key> --remove-tag team
+apiiro scm-repositories update <scm-key> --monitor-suggested
+apiiro scm-repositories update <scm-key> --unmonitor-not-suggested
+apiiro scm-repositories update --sync https://github.com/acme/payment-service
 ```
 
 `repositories` lists monitored branch profiles. A URL (including `git@` URLs) filters by exact repository URL; other values try a key first, then an exact name after a 404. A key lookup prints the API's JSON object. `scm-repositories` lists SCM records; a value first tries an SCM key and prints its tags (a JSON array with `-o json`), then searches by name after a 404. A name matches part of the name, without case, and `--tag name:value` lists the records that carry that tag (split on the first `:`). A name or key lookup with no matches exits 1; an empty tag search prints `0 SCM repository(s)` and exits 0. A key that starts with `-` goes after `--`, for example `apiiro repositories -- -AbC123`.
 
 Lists default to 100 items per page and 5 pages; `--max-pages -1` fetches all pages. JSON lists include `items` and `truncated`. `--tag` cannot be combined with a repository argument. `--detect` and `--clear` take no repository argument and no paging flags; `--global` requires `--clear`. Detection failures exit 2. `--detect -o json` returns `{ "success": true, "data": { "name": "...", "key": "...", "url": "...", "branch": "..." }, "metadata": { "timestamp": "..." } }`.
 
-`repositories update` (also `repos update`) and `scm-repositories update` use the same SCM repository key, options and SCM routes. Updates take exactly one change per run and ask before sending; `--yes` skips the question. `--add-tag` uses the same `name:value` form as `--tag`. Updates print the response JSON, or a success message for an empty response.
+`applications <key> --tags`, `teams <key> --tags` and `repositories <key> --tags` return the tags JSON for that exact key.
+
+`repositories update` (also `repos update`) and `scm-repositories update` share the existing monitoring and tag options and SCM routes. `scm-repositories update` also takes `--monitor-suggested` or `--unmonitor-not-suggested` with a key, or `--sync <repository-url>` without a key. Sync requires a non-empty URL and sends `{repositoryUrl}`. Updates take exactly one change per run and ask before sending; `--yes` skips the question. `--add-tag` uses the same `name:value` form as `--tag`. Updates print the response JSON, or a success message for an empty response.
 
 Only run SCM updates when the user asks. Show the exact command, get approval in chat, then use `--yes`.
