@@ -1,18 +1,23 @@
 ---
 name: guardian-setup
-description: "Use to install, update, or authenticate the Apiiro CLI, verify its version and available features, configure IDE and pre-commit hooks, or when an apiiro command fails with not found or auth errors."
+description: "Use to install, update, or authenticate the Apiiro CLI, verify its version and available features, offer the optional prevention hooks, or when an apiiro command fails with not found or auth errors."
 ---
 
-You are setting up Apiiro. Do the following in order and confirm each step:
+You are setting up Apiiro. Do the following in order and confirm each step.
+
+Steps 1, 4, 6 and 7 make lasting changes to the user's machine. Before each one, tell the user what it will install or change and where, and run it only after they agree. If they decline, skip that step and continue with the next one. Steps 2, 3, 5 and 8 only sign in or read state.
+
+The CLI keeps itself on the version the organization selects in Apiiro. Most `apiiro` commands, including the feature checks in step 5 and the dry run in step 6, can first download that version and refresh installed hooks, restoring any hook entry that is missing or outdated; `login`, `auth`, `update` and `doctor` never do. Before the first such command, tell the user this and continue only after they agree. If they would rather keep the current version, they can run `apiiro update --disable` first.
 
 ## 1. Install Apiiro CLI
 
 - Check if installed: `which apiiro`
 - If already installed, skip to step 2
-- If it is not installed, follow [install.md](install.md) in this skill's directory: it installs a pinned release and verifies its checksum. If that file is not there, point the user to https://github.com/apiiro/marketplace#installation
+- If it is not installed, ask the user before installing it: the CLI is a program placed on their PATH. If they agree, follow [install.md](install.md) in this skill's directory: it installs a pinned release and verifies its checksum. If that file is not there, point the user to the install instructions at https://github.com/apiiro/marketplace#installation and let them install it themselves. Tell them the install script there also adds the Apiiro skills to every coding agent it finds
 
 ## 2. Authenticate with Apiiro
 
+- Tell the user that signing in saves their Apiiro credentials on this machine, so later commands stay signed in until they run `apiiro logout`
 - Run: `apiiro login`
 - This opens a browser window — sign in with your Apiiro account
 - If the usual browser sign-in cannot complete (no browser opens, or the local callback is blocked), run `apiiro login --device` and enter the printed code in any browser instead
@@ -24,7 +29,7 @@ You are setting up Apiiro. Do the following in order and confirm each step:
 ## 4. Check for a newer version
 
 - Run: `apiiro update --check`
-- The CLI updates itself to the version the organization selects in Apiiro, for every install method (Homebrew and npm included). If a newer version is available, run `apiiro update` to install it now
+- The CLI updates itself to the version the organization selects in Apiiro, for every install method (Homebrew and npm included); tell the user this. If a newer version is available, ask before running `apiiro update` to install it now; an update also refreshes installed hook files. Saying no only skips updating now: other `apiiro` commands still update it unless automatic updates are off
 - If automatic updates are off on this machine (`APIIRO_AUTO_UPDATE=off` or `apiiro update --disable`), say so; `apiiro update --enable` turns them back on
 
 ## 5. Check available features
@@ -50,13 +55,17 @@ For each command, check the output:
 
 Present a summary table to the user showing which features are enabled and which are not. For disabled features, note: "Contact your Apiiro administrator to enable this feature."
 
-## 6. Configure prevention hooks
+## 6. Offer prevention hooks
 
-- Run: `apiiro init` — detects Claude Code, Cursor, GitHub Copilot CLI, OpenAI Codex, and opencode, installs the skills and the prevention hooks (session context, prompt enrichment where the host supports it, and commit scanning); then run `apiiro doctor` to verify the result. The Codex and Copilot CLI hooks need a 2026.09.09 or newer CLI — upgrade first if `apiiro --version` is older
+`apiiro init` detects Claude Code, Cursor, GitHub Copilot CLI, OpenAI Codex, and opencode, and installs the skills and the prevention hooks (session context, prompt enrichment where the host supports it, and commit scanning) into each one's configuration. In Claude Code it adds the Apiiro marketplace and enables the Apiiro prevention plugins in `~/.claude/settings.json`. The hooks send the user's prompts, the files a commit scan checks, and commit details to their Apiiro tenant (privacy: https://github.com/apiiro/marketplace#privacy--telemetry, support: https://support.apiiro.com). This is a lasting change to those agents, so offer it; never run it unasked:
+
+- First run `apiiro init --dry-run` and show the user which agents and files it would change. Ask whether to install, and for which agents (`--claude`, `--cursor`, `--copilot`, `--codex`, `--opencode` limit it to one host; `--skills-only` skips the hooks)
+- Only after the user agrees, run `apiiro init` with the options they chose, then `apiiro doctor` to verify the result. Tell them `apiiro uninstall` removes what it installed. The Codex and Copilot CLI hooks need a 2026.09.09 or newer CLI — upgrade first if `apiiro --version` is older
 - Claude Code, Codex, and opencode enrich each prompt; Cursor and Copilot CLI get session context plus commit scanning, because neither host's prompt hook can inject context
 - Codex runs a hook only after it is trusted once: tell the user to run `codex` in a terminal, type `/hooks`, and trust each Apiiro entry. Until then Codex skips the hooks silently, and a changed or newly added entry (for example after `apiiro hooks update`) needs trusting again
-- For skills without prevention hooks, run `apiiro agents install` instead (`--agent claude|cursor|copilot|codex|opencode` for one host, `--all` for every known host); `apiiro agents status` shows what is installed
-- Restart Claude Code after setup
+- If you are running from the Apiiro Claude Code plugin, Claude Code already has the skills: when the user declines the hooks, offer nothing more for Claude Code
+- For skills without prevention hooks in other agents, offer `apiiro agents install` instead and run it only after the user agrees (`--agent claude|cursor|copilot|codex|opencode` for one host, `--all` for every known host); `apiiro agents status` shows what is installed
+- If anything was installed, tell the user to restart Claude Code
 
 ## 7. Offer status line setup (Claude Code only)
 
@@ -145,7 +154,7 @@ fi
 ## 8. Verify and finish
 
 - Run: `apiiro doctor` — checks CLI version, auth, per-agent skills, plugin status, hook integrity, pre-commit hook, and hook toggles in one report
-- Fix anything it flags before telling the user they are done
+- Explain anything it flags. For a repair that changes the user's files or settings, say what it changes and run it only after the user agrees
 
 Tell the user they are all set! Summarize:
 - Which features are available in their environment
