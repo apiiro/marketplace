@@ -4,7 +4,7 @@ set -eu
 agent="${1:-}"
 action="${2:-}"
 case "$agent:$action" in
-  codex:session-start|codex:secure-prompt|codex:pre-commit-scan|copilot:session-start|copilot:pre-commit-scan) ;;
+  codex:session-start|codex:secure-prompt|codex:pre-commit-scan|codex:fragment-intention|copilot:session-start|copilot:pre-commit-scan) ;;
   *) echo "[Apiiro] Invalid plugin hook invocation." >&2; exit 0 ;;
 esac
 

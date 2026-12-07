@@ -227,6 +227,9 @@ apiiro login
 # sign-in cannot complete on this machine
 apiiro login --device
 
+# Open a browser on this machine even in an SSH or Coder session
+apiiro login --browser
+
 # Check status
 apiiro auth status
 
@@ -235,6 +238,12 @@ apiiro logout
 ```
 
 Alternatively, set the `APIIRO_API_KEY` environment variable.
+
+In an SSH session, a Coder workspace, or on Linux with no display, `apiiro login`
+signs in with a code instead of opening a browser, and says so. Use `--browser`,
+or set `APIIRO_LOGIN_METHOD=browser` (or `device`), to choose the method yourself.
+When a browser can't be opened from a terminal, `apiiro login` switches to a code
+right away. Code sign-in is unavailable while `APIIRO_OAUTH_ALLOWED_ENVS` is set.
 
 ## Commands
 
@@ -764,7 +773,10 @@ authentication is missing in an existing session, Secure Prompt starts sign-in
 and continues the same prompt after authentication succeeds. Concurrent sessions
 share one browser sign-in, with a four-minute login budget. If sign-in fails or
 times out, the prompt is sent without security enrichment and the hook shows a
-notice to run `apiiro login`. Explicitly disabling all hook features also
+notice to run `apiiro login`. In an SSH session, a Coder workspace, or on Linux
+with no display, the hooks don't wait: they show a sign-in link and code within
+seconds and finish signing in in the background, while prompts are sent without
+security enrichment until you enter the code. Explicitly disabling all hook features also
 disables startup sign-in.
 
 ```bash
@@ -797,11 +809,13 @@ Earlier versions also installed git hooks (`pre-commit`, `post-commit` and `post
 
 With server support for session context, Claude Code and opencode prevention hooks also send bounded repo-relative file paths and sanitized ticket/link references so follow-up prompts retain the task context. A link reference keeps only its scheme and host, so paths, query strings, and credentials never leave your machine, and these hooks send no edit contents, diffs, or tool response bodies and never block an edit. Secret-pattern redaction and length bounds apply to the prompt text that prompt enrichment sends; session records expire after 24 hours without use. `apiiro hooks config disable disableEnrichSession` turns these context hooks off together with the session-start context.
 
+When supported by your organization, the Claude Code and Codex prompt hooks ask the agent to report what it will build after it has read enough context and before its first edit. The command follows the host's normal permission rules. Apiiro sends the report after the command succeeds, with an 8-second upload limit.
+
 `apiiro hooks config enable preventLog` keeps each prompt that Secure Prompt enriches on your machine in `~/.apiiro/prevent-log/<session-id>.jsonl` (readable only by you): the time, session id, working directory, the first 200 characters of the prompt, and the security context added to it, with common secrets (bearer tokens, cloud and Git provider tokens, private keys, and `api_key=` or `password=`-style values) redacted. The log is off by default. Any plugin or process running as you can read it, so on machines where Claude Code's managed settings keep prompt content and hook output away from other plugins, enabling it gives up that isolation. Nothing in this log is sent anywhere. While the log is enabled, each prompt deletes session logs that have not been written to for seven days. Disabling it (`apiiro hooks config disable preventLog`, or `disable all`) stops that cleanup, so delete `~/.apiiro/prevent-log` yourself to clear what remains.
 
 The Claude Code prevention hooks also report each commit a Claude Code shell command makes, so Apiiro can attribute the commit to the session that produced it. The report runs in the background after the command, never blocks or changes it, and gives up silently after three seconds, without credentials, outside a monitored repository, or when the feature is not enabled for your organization. Commits made outside Claude Code shell commands (a terminal, an IDE, a rebase) are not reported.
 
-These context hooks run in the background (Claude Code does not wait on them before continuing), each capped at a few seconds so a slow network never leaves a process behind. In a headless `claude -p` run, Claude Code can end the session before a background hook finishes, so a fragment from the run's final tool call may not be recorded.
+The file, reference, and intention hooks run in the background (Claude Code does not wait on them before continuing), each capped at a few seconds so a slow network never leaves a process behind. In a headless `claude -p` run, Claude Code can end the session before a background hook finishes, so a fragment from the run's final tool call may not be recorded.
 
 Restart Claude Code after installing or uninstalling its plugin for the change to take effect. Copilot CLI does not support per-prompt output from config-file hooks, and Cursor's prompt hook cannot inject context at all, so on both hosts Apiiro adds its context at session start and scans at commit time. opencode has no hook configuration file, so `apiiro hooks opencode install` writes an Apiiro plugin to `~/.config/opencode/plugins/apiiro.js` (under `$XDG_CONFIG_HOME` when set) that runs the same session, prompt, commit-scan, and session-context hooks; restart opencode to load it. The `apiiro hooks <agent> install` commands are the non-interactive Jamf fallback; the Codex and Copilot marketplaces package the same lifecycle definitions for interactive installation.
 
@@ -916,6 +930,8 @@ To keep itself on your organization's version, the CLI asks **your own Apiiro te
 Likewise, a bypassed pre-commit scan is also reported to **your own Apiiro tenant**, so your administrators can see in the Guardian actions log that a scan was skipped. That report carries your repository's git URL, branch, and the coding-agent surface — the same repository context the scans themselves send — and never any file content or findings. It is a security record rather than product analytics, so neither the analytics opt-out above nor `apiiro hooks config disable disablePreCommitScan` suppresses it; it is only sent when you are signed in to Apiiro, and a failure to send it never blocks your commit.
 
 The prompt hook's local log of enriched prompts (see [Hooks](#hooks)) stays on your machine and is never sent to Apiiro or included in analytics.
+
+When supported by your organization, the Claude Code and Codex hooks send a one-sentence summary the agent writes of the task it is about to build to your own Apiiro tenant.
 
 For how Apiiro handles personal data, see the [Apiiro Privacy Policy](https://apiiro.com/privacy-policy/).
 

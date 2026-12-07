@@ -17,6 +17,8 @@ const BAND = {
 const LOG_PATH = '/home/me/.apiiro/prevent-log/s1.jsonl'
 const ENRICHMENT =
   'Security Requirements:\nAuthentication: Authenticate callers.\n\nData Storage: Use parameterized queries.\n\nIMPLEMENTATION GUIDELINES - Follow these principles:\nOrganization guidelines: scan packages'
+const GROUPED_ENRICHMENT =
+  'Security Requirements:\nAuthentication: Authenticate callers using the existing framework middleware.\nAuthorization: Enforce object-level ownership checks for the exported records.\nInput Validation: Validate input with the existing validation library.\nSensitive Data Handling:\n  PII Protection: Redact email values from logs and audit-log access to this export.\n  API Keys / Secrets: Read the export key from the existing secret store.\nWeb Page Security:\n  Output Encoding: Neutralize CSV formula injection in exported cells.\n  Content Security Policy (CSP): Keep the existing policy header on the export page.\nError Handling and Logging: Log via the existing logger without sensitive values.\nIMPLEMENTATION GUIDELINES - Follow these principles:\nOrganization guidelines:\n- Avoid hardcoded secrets: Never hardcode secrets.'
 
 function line(ts: string, enrichment: string, prompt = 'add login') {
   return JSON.stringify({ ts, session_id: 's1', prompt, enrichment })
@@ -105,6 +107,28 @@ test('the toast option raises a toast per enrichment', { options: { toasts: true
   await $.prompt.submit({ text: 'add login' })
 
   expect(seen.toasts).toEqual(['Apiiro Guardian added security requirements: Authentication, Data Storage'])
+})
+
+test('grouped requirements use their child topics everywhere', { options: { toasts: true } }, async ($, on) => {
+  const files: Record<string, string> = {}
+  const seen = engine(on, files)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  files[LOG_PATH] = line('2026-11-03T10:00:00.500Z', GROUPED_ENRICHMENT)
+  await $.prompt.submit({ text: 'add export' })
+
+  expect(seen.toasts).toEqual([
+    'Apiiro Guardian added security requirements: Authentication, Authorization, Input Validation, PII Protection, API Keys / Secrets, Output Encoding, Content Security Policy (CSP), Error Handling and Logging',
+  ])
+  const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: '8 security requirements added to your prompt' })).toBeDefined()
+  expect((await ui.find({ type: 'Text', text: /Error Handling and Logging/ }))?.text).toBe(
+    'Authentication · Authorization · Input Validation · PII Protection · API Keys / Secrets · Output Encoding · Content Security Policy (CSP) · Error Handling and Logging',
+  )
+  await ui.unmount()
+
+  expect(await $.command.run({ command: 'guardian-enrichment' })).toMatchObject({
+    text: 'Apiiro Guardian added security requirements to 1 prompt in this session; the latest is open above the prompt.\n\nadd login\n  Authentication, Authorization, Input Validation, PII Protection, API Keys / Secrets, Output Encoding, Content Security Policy (CSP), Error Handling and Logging',
+  })
 })
 
 test('an entry the hook writes later is picked up by the poll', async ($, on) => {

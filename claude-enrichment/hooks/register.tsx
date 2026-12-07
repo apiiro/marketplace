@@ -12,7 +12,9 @@ const POLL_MS = 1500
 const COMPACT_COLUMNS = 50
 const FULL_ROWS = 2
 const MAX_LOG_BYTES = 4 * 1024 * 1024
-const TOPIC_LINE = /^([A-Z][A-Za-z -]{2,40}):\s+\S/
+const TOPIC_LINE = /^([A-Z][A-Za-z /()-]{2,40}):\s+\S/
+const GROUP_LINE = /^([A-Z][A-Za-z /()-]{2,40}):\s*$/
+const NESTED_TOPIC_LINE = /^\s+([A-Z][A-Za-z /()-]{2,40}):\s+\S/
 
 const store = atom(
   { plugin: 'guardian-enrichment', key: 'state' } as const,
@@ -66,10 +68,23 @@ async function readEntries($: EngineInterface): Promise<Enrichment[] | 'too-big'
 
 function requirementTopics(enrichment: string): string[] {
   const topics: string[] = []
+  let isInGroup = false
   for (const line of enrichment.split('\n')) {
     if (/^IMPLEMENTATION GUIDELINES/.test(line)) break
-    const match = TOPIC_LINE.exec(line)
-    if (match?.[1]) topics.push(match[1])
+    const topic = TOPIC_LINE.exec(line)?.[1]
+    if (topic) {
+      topics.push(topic)
+      isInGroup = false
+      continue
+    }
+    const group = GROUP_LINE.exec(line)?.[1]
+    if (group) {
+      // A header-only group supplies context for its indented requirement labels.
+      isInGroup = group !== 'Security Requirements'
+      continue
+    }
+    const child = NESTED_TOPIC_LINE.exec(line)?.[1]
+    if (isInGroup && child) topics.push(child)
   }
   return topics
 }

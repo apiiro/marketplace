@@ -20,6 +20,7 @@ The CLI keeps itself on the version the organization selects in Apiiro. Most `ap
 - Tell the user that signing in saves their Apiiro credentials on this machine, so later commands stay signed in until they run `apiiro logout`
 - Run: `apiiro login`
 - This opens a browser window — sign in with your Apiiro account
+- In an SSH session, a Coder workspace, or on Linux with no display, it prints a link and a short code instead: open the link in any browser and enter the code. Add `--browser` to open a browser on this machine anyway
 - If the usual browser sign-in cannot complete (no browser opens, or the local callback is blocked), run `apiiro login --device` and enter the printed code in any browser instead
 
 ## 3. Verify authentication
