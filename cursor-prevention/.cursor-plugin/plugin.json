@@ -2,7 +2,7 @@
   "name": "apiiro-prevention",
   "description": "Apiiro prevention hooks for Cursor: session security context and pre-commit secret scanning. Opt-in companion to the apiiro plugin.",
   "logo": "assets/logo.png",
-  "version": "1.18.0",
+  "version": "1.19.0",
   "author": {
     "name": "Apiiro"
   },

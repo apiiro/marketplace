@@ -60,17 +60,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "apiiro hooks claude fragment-intention",
-            "async": true,
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
             "command": "apiiro hooks claude commit-event",
             "async": true,
             "timeout": 10

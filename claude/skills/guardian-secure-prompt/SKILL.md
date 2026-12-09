@@ -7,8 +7,6 @@ description: "Use when the user is about to implement a coding task and wants Ap
 
 Takes a coding task and returns it with security requirements injected. The enhanced prompt preserves the original business intent while adding targeted security considerations based on the repository context.
 
-When enabled by your organization in Claude Code or Codex, the prompt hook asks the agent to report its one-sentence intention before its first edit.
-
 This is different from `apiiro threat-model` — secure-prompt enhances a task you're about to code, while threat-model produces a standalone STRIDE analysis report.
 
 ## Usage

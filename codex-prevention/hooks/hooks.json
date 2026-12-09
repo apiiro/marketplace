@@ -40,20 +40,6 @@
           }
         ]
       }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "^(Bash|shell|local_shell)$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "bash \"${PLUGIN_ROOT}/hooks/run-apiiro.sh\" codex fragment-intention",
-            "commandWindows": "\"%PLUGIN_ROOT%\\hooks\\run-apiiro.cmd\" codex fragment-intention",
-            "timeout": 10,
-            "async": true
-          }
-        ]
-      }
     ]
   }
 }

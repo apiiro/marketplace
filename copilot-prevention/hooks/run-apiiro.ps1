@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 $agent = if ($args.Count -gt 0) { $args[0] } else { '' }
 $action = if ($args.Count -gt 1) { $args[1] } else { '' }
 $allowed = @(
-  'codex:session-start', 'codex:secure-prompt', 'codex:pre-commit-scan', 'codex:fragment-intention', 'copilot:session-start', 'copilot:pre-commit-scan'
+  'codex:session-start', 'codex:secure-prompt', 'codex:pre-commit-scan', 'copilot:session-start', 'copilot:pre-commit-scan'
 )
 if (-not $allowed.Contains("$($agent):$action")) {
   [Console]::Error.WriteLine('[Apiiro] Invalid plugin hook invocation.')
