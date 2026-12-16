@@ -25,15 +25,17 @@ apiiro ask "what is STRIDE?" --global          # General security question
 apiiro ask "top risks across the org last week" --global
 apiiro ask "what are our org security policies?" --global
 apiiro ask "detailed analysis" --timeout 120   # wait longer between responses
+apiiro ask "first question" --session-id <new-uuid>
+apiiro ask "follow up" --session-id <same-uuid>
 apiiro ask "what risks exist here" --remote gh  # use the 'gh' remote, not origin
 apiiro ask "risk analysis" -f analysis.md
 ```
 
-Chat keeps the conversation id between questions.
+Interactive chat keeps one session id between questions. For one-shot calls, use a new id per conversation and reuse it for follow-ups.
 
-On `unknown command 'ask'` (older CLI), use `apiiro guardian query` with the same arguments.
+On `unknown command 'ask'` (older CLI), use `apiiro guardian query` and omit `--session-id`.
 
-Options: `--model <fast|normal>` (default: `fast`), `-g, --global`, `--remote <name>`, `--repository-key <key>`, `--timeout <seconds>` (default: 60, measured as max inactivity between responses), `-f, --file <path>`.
+Options: `--model <fast|normal>` (default: `fast`), `-g, --global`, `--remote <name>`, `--repository-key <key>`, `--timeout <seconds>` (default: 60, measured as max inactivity between responses), `--session-id <id>`, `-f, --file <path>`.
 
 In TTY mode, a progress spinner shows the agent's status while it works, then the full answer is rendered once as markdown.
 

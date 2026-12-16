@@ -343,7 +343,7 @@ apiiro pull-requests --stats --workflow <key> --look-back-days 30
 apiiro pull-requests --server-url https://github.com --since 2026-10-01 --until 2026-10-31
 ```
 
-Allowed statuses: `Blocked`, `Unblocked`, `Pending`, `TimedOut`. Filters also accept `--repo`, `--workflow`, and exact `--server-url`. `--look-back-days` accepts 0–365 (server default: 30); ISO `--since` and `--until` narrow that window. Both list and statistics use offset paging: `--page-size` defaults to 100 (max: 1000), `--max-pages` defaults to 5. A capped result prints a truncation note; JSON is `{items, truncated}`. Use `-o json|text` and `-f <path>` for output.
+Allowed statuses: `Blocked`, `Unblocked`, `Pending`, `TimedOut`. Filters also accept `--repo`, `--workflow`, and exact `--server-url`. `--look-back-days` accepts 0–365 (server default: 30); `--since` and `--until` accept `yyyy-MM-dd`, `yyyy-MM-ddTHH:mm:ssZ` or `yyyy-MM-ddTHH:mm:ss.fffZ` and narrow that window. Both list and statistics use offset paging: `--page-size` defaults to 100 (max: 1000), `--max-pages` defaults to 5. A capped result prints a truncation note; JSON is `{items, truncated}`. Use `-o json|text` and `-f <path>` for output.
 
 ### CI/CD Records
 
@@ -749,10 +749,12 @@ apiiro ask "what risks exist in this repo"
 apiiro ask "deep analysis of auth flow" --model normal
 apiiro ask "what is STRIDE?" --global
 apiiro ask "detailed analysis" --timeout 120
+apiiro ask "first question" --session-id <new-uuid>
+apiiro ask "follow up" --session-id <same-uuid>
 apiiro ask "what risks exist here" --remote gh   # detect via a non-origin remote
 ```
 
-Chat keeps the conversation id between questions. Single-question calls keep their existing behavior.
+Interactive chat keeps one session id between questions. For one-shot calls, use a new id per conversation and reuse it for follow-ups.
 
 ### Secure Prompt
 
@@ -801,6 +803,10 @@ apiiro hooks opencode install       # Install the opencode plugin (session conte
 apiiro hooks opencode status        # Check whether the plugin is installed and current
 apiiro hooks opencode uninstall     # Remove the plugin
 
+apiiro hooks git install            # Install the git post-commit hook that reports each commit (all repositories; --local for this one only)
+apiiro hooks git status             # Check whether it is installed and current
+apiiro hooks git uninstall          # Remove it and restore any hook it ran in front of
+
 apiiro hooks update                 # Refresh locally-installed hook artifacts once out of date
 apiiro hooks update --dry-run       # Preview without making changes
 ```
@@ -811,7 +817,9 @@ With server support for session context, the Claude Code and opencode file and r
 
 `apiiro hooks config enable preventLog` keeps each prompt that Secure Prompt enriches on your machine in `~/.apiiro/prevent-log/<session-id>.jsonl` (readable only by you): the time, session id, working directory, the first 200 characters of the prompt, and the security context added to it, with common secrets (bearer tokens, cloud and Git provider tokens, private keys, and `api_key=` or `password=`-style values) redacted. The log is off by default. Any plugin or process running as you can read it, so on machines where Claude Code's managed settings keep prompt content and hook output away from other plugins, enabling it gives up that isolation. Nothing in this log is sent anywhere. While the log is enabled, each prompt deletes session logs that have not been written to for seven days. Disabling it (`apiiro hooks config disable preventLog`, or `disable all`) stops that cleanup, so delete `~/.apiiro/prevent-log` yourself to clear what remains.
 
-The Claude Code prevention hooks also report each commit a Claude Code shell command makes, so Apiiro can attribute the commit to the session that produced it. The report runs in the background after the command, never blocks or changes it, and gives up silently after three seconds, without credentials, outside a monitored repository, or when the feature is not enabled for your organization. Commits made outside Claude Code shell commands (a terminal, an IDE, a rebase) are not reported.
+The Claude Code prevention hooks also report each commit a Claude Code shell command makes, so Apiiro can attribute the commit to the session that produced it. The report runs in the background after the command, never blocks or changes it, and gives up silently after three seconds, without credentials, outside a monitored repository, or when the feature is not enabled for your organization. Commits made outside Claude Code shell commands (a terminal, an IDE, another agent) are reported only if you install the git commit hook.
+
+`apiiro hooks git install` adds a `post-commit` git hook that reports each new commit the same way: in the background, without ever scanning it, blocking it or failing it, and with the Claude Code session when a Claude Code shell command makes the commit. A commit that both this hook and the Claude Code hook see is reported once. Merge commits and commits a rebase replays from someone else are not reported. By default it installs into your global `core.hooksPath` directory: when that is unset, it uses `~/.apiiro/git-hooks` and sets `core.hooksPath` to it. Because git then stops running the hooks in each repository's `.git/hooks`, that directory also gets a small pass-through for each standard client-side hook (`pre-commit`, `commit-msg`, `pre-push`, `post-checkout` and the others), which runs the repository's own hook with the same arguments and input and passes on its exit code where git uses it, so a failing `commit-msg` or `pre-push` of yours still stops the commit or push. A repository's own `reference-transaction`, `fsmonitor-watchman`, `post-index-change` and `p4-*` hooks do not run while `core.hooksPath` points there. When `core.hooksPath` already points to a directory of yours, only `post-commit` is added there, and an existing `post-commit` is kept as `post-commit.pre-apiiro` and runs first. Tools that install git hooks for you are affected while `core.hooksPath` is set: `pre-commit install` (the pre-commit framework) refuses to run, and Git LFS writes its hooks into the `core.hooksPath` directory, where the pass-throughs already are, so `git lfs install` can report that a hook already exists. Hooks that these tools installed in a repository earlier keep running through the pass-throughs. For a repository that uses such a tool, install with `--local`. `--local` installs into the current repository's own hooks directory instead, but not into a directory inside the work tree (husky's `.husky/_`, for example); a repository that sets its own `core.hooksPath` does not run the global hook either, and `apiiro hooks git status` says so. `apiiro hooks git uninstall` (and `apiiro uninstall`) removes the hook and the pass-throughs, restores any hook they ran in front of, and unsets `core.hooksPath` once `~/.apiiro/git-hooks` is empty.
 
 The file and reference hooks run in the background (Claude Code does not wait on them before continuing), each capped at a few seconds so a slow network never leaves a process behind. In a headless `claude -p` run, Claude Code can end the session before a background hook finishes, so a fragment from the run's final tool call may not be recorded.
 

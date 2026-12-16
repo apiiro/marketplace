@@ -7,6 +7,8 @@ description: "Use when the user wants to fix, remediate, or resolve a security r
 
 Remediate security risks via the Apiiro CLI.
 
+**Ask before you change code.** Whichever command below returns the remediation, show the user the code changes you propose to make, and edit files only after they agree.
+
 ## Recommended: one-shot fix
 
 `apiiro risks fix <id>` does the whole remediation in a single command: it tries
@@ -32,7 +34,7 @@ JSON result shape:
 Guardian fallback is auto-detected from the current git remote unless
 `--repository-key` is given.
 
-Then **apply the fix**: use the returned `content` to make the code changes.
+Then **apply the fix, after the user agrees**: prepare the code changes from the returned `content`, show them to the user, and ask before editing.
 
 ### Passing risk context (automation / IDE integrations)
 
@@ -55,8 +57,8 @@ apiiro risks fix <risk-id> --repository-key <key> --context /tmp/risk-context.js
 
 If you want to run the steps yourself:
 
-1. `apiiro risks <risk-id> --remediate` — curated remediation. If `is_prompt: true`, apply `content`. If `is_prompt: false`, go to step 2. On `error: unknown option '--remediate'` (older CLI), use `apiiro risks remediate <risk-id>`.
-2. `apiiro ask "how do I remediate risk <risk-id>?" --timeout 120` — Guardian fallback. On `unknown command 'ask'` (older CLI), use `apiiro guardian query` with the same arguments.
+1. `apiiro risks <risk-id> --remediate` — curated remediation. If `is_prompt: true`, apply `content` the same way: show the proposed changes and ask before editing. If `is_prompt: false`, go to step 2. On `error: unknown option '--remediate'` (older CLI), use `apiiro risks remediate <risk-id>`.
+2. `apiiro ask "how do I remediate risk <risk-id>?" --timeout 120` — Guardian fallback. On `unknown command 'ask'` (older CLI), use `apiiro guardian query` with the same arguments. Apply its answer the same way: show the proposed changes and ask before editing.
 
 ## Options
 

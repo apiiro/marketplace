@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "apiiro",
-  "version": "1.19.0",
+  "version": "1.19.1",
   "description": "Apiiro security plugins for Claude Code",
   "owner": {
     "name": "Apiiro"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "apiiro",
-      "description": "Apiiro security skills for Claude Code. Optional setup, run only after you agree, installs the CLI and prevention hooks.",
+      "description": "Apiiro security skills for Claude Code. Skills that use the Apiiro CLI need it installed and signed in: setup asks you to install it and signs you in. Prevention hooks are optional. Once installed, the CLI keeps itself on the version your organization selects.",
       "source": "./claude",
       "category": "security",
       "skills": [

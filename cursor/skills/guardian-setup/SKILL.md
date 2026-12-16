@@ -5,15 +5,17 @@ description: "Use to install, update, or authenticate the Apiiro CLI, verify its
 
 You are setting up Apiiro. Do the following in order and confirm each step.
 
-Steps 1, 4, 6 and 7 make lasting changes to the user's machine. Before each one, tell the user what it will install or change and where, and run it only after they agree. If they decline, skip that step and continue with the next one. Steps 2, 3, 5 and 8 only sign in or read state.
+Steps 4, 6 and 7 make lasting changes to the user's machine. Before each one, tell the user what it will install or change and where, and run it only after they agree. If they decline, skip that step and continue with the next one. Steps 1, 2, 3, 5 and 8 only check, sign in or read state.
 
-The CLI keeps itself on the version the organization selects in Apiiro. Most `apiiro` commands, including the feature checks in step 5 and the dry run in step 6, can first download that version and refresh installed hooks, restoring any hook entry that is missing or outdated; `login`, `auth`, `update` and `doctor` never do. Before the first such command, tell the user this and continue only after they agree. If they would rather keep the current version, they can run `apiiro update --disable` first.
+The CLI keeps itself on the version the organization selects in Apiiro. Most `apiiro` commands, including the feature checks in step 5 and the dry run in step 6, can first download that version and refresh installed hooks, restoring any hook entry that is missing or outdated; `login`, `auth`, `update` and `doctor` never do. Tell the user this once, and continue only after they agree. If the CLI is missing, tell them when you ask them to install it in step 1. If it is already installed, tell them before the first such command. If they would rather turn automatic updates off, they can run `apiiro update --disable` first; `apiiro uninstall` removes the skills and hooks the CLI installed.
 
 ## 1. Install Apiiro CLI
 
-- Check if installed: `which apiiro`
+- Check if installed: `which apiiro` (in PowerShell: `Get-Command apiiro`)
 - If already installed, skip to step 2
-- If it is not installed, ask the user before installing it: the CLI is a program placed on their PATH. If they agree, follow [install.md](install.md) in this skill's directory: it installs a pinned release and verifies its checksum. If that file is not there, point the user to the install instructions at https://github.com/apiiro/marketplace#installation and let them install it themselves. Tell them the install script there also adds the Apiiro skills to every coding agent it finds
+- If it is not installed, stop and ask the user to install it from https://github.com/apiiro/marketplace#installation. Do not run an install yourself unless the user asks you to. Tell them the install script there also adds the Apiiro skills to every coding agent it finds
+- Continue with step 2 once that check finds the CLI
+- If the user installed it but the check still finds nothing, there are two causes. If they chose the page's run-without-installing option, nothing is on the PATH: setup and the hooks need `apiiro` on the PATH, so ask them to use a method from that page that puts it there. Otherwise the install added the CLI to the PATH for new terminals only: ask them to restart this agent from a new terminal and run setup again
 
 ## 2. Authenticate with Apiiro
 
