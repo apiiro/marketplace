@@ -1,10 +1,11 @@
-export type Enrichment = { ts: string; prompt: string; enrichment: string }
+export type Enrichment = { id: string; ts: string; prompt: string; enrichment: string }
+export type EnrichmentEvent = { id: string; ts: string; topics: string[] }
 
 export type EnrichmentState = {
   sessionId: string | null
-  events: Enrichment[]
+  events: EnrichmentEvent[]
   total: number
-  activeTs: string | null
+  activeId: string | null
   isExpanded: boolean
   seenThrough: string | null
 }

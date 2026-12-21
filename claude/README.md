@@ -12,6 +12,7 @@ The plugin contains skills only. It has no hooks and no MCP server, and it chang
 - `guardian-scan`: scan code for secrets and vulnerable open-source dependencies, or diff-scan a branch
 - `guardian-secure-prompt`: add Apiiro security requirements to a coding task
 - `guardian-threat-model`: build a STRIDE threat model for a design or feature spec
+- `guardian-pqc`: report post-quantum cryptography readiness: crypto posture, quantum-vulnerable and weak usages, and migration targets
 - `guardian-query`: ask Apiiro Guardian security questions about a repository or your organization
 - `guardian-api`: call an Apiiro REST API endpoint that no other skill covers
 - `guardian-setup`: check that the Apiiro CLI is installed, sign in, and offer the optional extras below

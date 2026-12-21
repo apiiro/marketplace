@@ -1,17 +1,26 @@
 {
   "name": "guardian-enrichment",
-  "version": "1.20.0",
+  "version": "1.21.0",
   "description": "Shows what Apiiro Guardian's secure-prompt hook added to your prompt",
   "author": {
     "name": "Apiiro"
+  },
+  "engines": {
+    "claude-code": ">=2.1.323"
   },
   "types": "./types/index.d.ts",
   "userConfig": {
     "toasts": {
       "type": "boolean",
       "title": "Toast on each enrichment",
-      "description": "Also raise a toast each time Guardian adds security requirements to a prompt. The band and status line show it either way.",
+      "description": "Also raise a toast each time Guardian adds security requirements to a prompt.",
       "default": false
+    },
+    "statusLine": {
+      "type": "boolean",
+      "title": "Show enrichment count in the status line",
+      "description": "Show how many prompts Guardian enriched in this session.",
+      "default": true
     }
   }
 }
