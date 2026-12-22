@@ -941,6 +941,8 @@ Only submit code and repository data you are authorized to process. Do not inclu
 
 The CLI may send anonymous usage analytics (command name, success/failure, duration, OS, CLI version, client surface, and tenant id from your access token) to help Apiiro understand which features are used. It also records when a pre-commit scan is bypassed with `git commit --no-verify`, together with the coding-agent surface the bypass came from. Analytics never collect source code, repository URLs, file paths, finding details, email addresses, or tokens.
 
+For the Claude Code enrichment band, the `command_completed` event can include `enrichment_log_setting` (whether the local log is on or off) and `enrichment_log_result` (a fixed category for the write, skip, or failure). These fields contain no prompts, topics, paths, session IDs, or error text.
+
 The first time analytics would be recorded in an interactive terminal, the CLI prints a one-time notice on stderr. Telemetry is disabled automatically in CI environments, and you can opt out at any time with `APIIRO_TELEMETRY=0` or the standard `DO_NOT_TRACK=1`.
 
 Separately from analytics, the Claude Code prevention hooks report each commit a Claude Code shell command makes to **your own Apiiro tenant**: the repository key, commit sha, parent shas, branch, commit time, the Claude Code session id (and whether git printed the commit or it was inferred), the coding agent, and the CLI version — never file content, diffs, or messages. It is how Apiiro attributes a commit to the session that produced it; it is only sent when you are signed in, and a failure to send it never affects the commit.
@@ -949,7 +951,7 @@ To keep itself on your organization's version, the CLI asks **your own Apiiro te
 
 Likewise, a bypassed pre-commit scan is also reported to **your own Apiiro tenant**, so your administrators can see in the Guardian actions log that a scan was skipped. That report carries your repository's git URL, branch, and the coding-agent surface — the same repository context the scans themselves send — and never any file content or findings. It is a security record rather than product analytics, so neither the analytics opt-out above nor `apiiro hooks config disable disablePreCommitScan` suppresses it; it is only sent when you are signed in to Apiiro, and a failure to send it never blocks your commit.
 
-The prompt hook's local log of enriched prompts (see [Hooks](#hooks)) stays on your machine and is never sent to Apiiro or included in analytics.
+The contents of the prompt hook's local enrichment log (see [Hooks](#hooks)) stay on your machine and are never sent to Apiiro or included in analytics.
 
 For how Apiiro handles personal data, see the [Apiiro Privacy Policy](https://apiiro.com/privacy-policy/).
 
