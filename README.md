@@ -760,6 +760,22 @@ apiiro ask "what risks exist here" --remote gh   # detect via a non-origin remot
 
 Interactive chat keeps one session id between questions. For one-shot calls, use a new id per conversation and reuse it for follow-ups.
 
+### Risks from Saved Threat Models
+
+Read a saved document analysis and create risks for the countermeasures you select. Agent skill: `guardian-threat-model`.
+
+```bash
+apiiro threat-model show <analysis-id>
+apiiro threat-model show <analysis-id> -o json
+apiiro threat-model generate-risks <analysis-id> --countermeasure <threat-id>:<countermeasure-id>
+```
+
+`show` lists each threat and its countermeasures, with the `<threat-id>:<countermeasure-id>` value to pass to `--countermeasure`. Repeat the option to select several. Countermeasures that are already confirmed are marked and can't be selected again.
+
+`generate-risks` prints the exact threats and countermeasures you selected to stderr and asks before sending. `--yes` skips the question. Without confirmation, nothing is sent (exit 130). The risks can take a few hours to appear in Apiiro.
+
+The request is never retried. If it times out or the server fails, the risks may still have been requested, so run `apiiro threat-model show <analysis-id>` to see what is confirmed before trying again.
+
 ### Secure Prompt
 
 Enhance a coding task with security considerations. Requires a repository monitored by Apiiro: run it inside one (detected from the git remote) or pass `--repository-key <key>`. Use `--file <path>` to save the result, `--force` to bypass the classifier gate, or `-o json` for JSON output.
