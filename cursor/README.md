@@ -249,6 +249,17 @@ or set `APIIRO_LOGIN_METHOD=browser` (or `device`), to choose the method yoursel
 When a browser can't be opened from a terminal, `apiiro login` switches to a code
 right away. Code sign-in is unavailable while `APIIRO_OAUTH_ALLOWED_ENVS` is set.
 
+### Coder and other remote workspaces
+
+Keep the CLI sign-in in a dedicated private folder that survives workspace restarts.
+If your home folder does not persist, set `APIIRO_CONFIG_DIR` to an absolute path
+in persistent storage before signing in. Use a folder owned by your user and
+accessible only to you; set this in the workspace environment, not a project `.env`. Set
+`APIIRO_LOGIN_METHOD=device` to complete sign-in in another browser. Device
+sign-in requires CLI 1.17 or later; `APIIRO_CONFIG_DIR` requires 1.22 or later.
+Run `apiiro auth status` after signing in and again after a restart to check
+whether the saved sign-in is still available.
+
 ## Commands
 
 ### Scans
@@ -314,7 +325,7 @@ apiiro fast-scan all --commit <sha> --base-commit <ref>   # Attribute the scan t
 
 Exit codes: 0 = clean, or a scan that could not run; 1 = findings at or above the `--fail-on` threshold (default: any finding), a block by your organization's prevention workflows, or a usage error (a file that does not exist, a `--commit` or `--base-commit` that is not a commit, an output file that cannot be written, or running outside a git repository). A scan that cannot run never fails the command: when you are not signed in, the repository is not monitored or is outside your Apiiro user scope, your role lacks the Fast scan permission, Fast Scan is not enabled, the scan times out, or a scanner errors, the CLI prints the reason as a warning and exits 0, so a pre-commit hook built on it lets the commit through.
 
-`fast-scan --staged` skips its scan when the Apiiro coding-agent hook has already checked the same staged files for the same commit and reached a decision `fast-scan` would repeat, so a commit is scanned once, and repeats the reason when that decision was "the scan could not run here" (for example a repository outside your user scope); a warning-level verdict, any finding, a partial scan, another remote, branch or API URL, or a run with `--repository-key` is scanned again. A file that was staged and then deleted from the working tree is scanned from the index, because that is what the commit contains.
+`fast-scan --staged` skips its scan when the Apiiro coding-agent hook has already checked the same staged files for the same commit and reached a decision `fast-scan` would repeat, so a commit is scanned once, and repeats the reason when that decision was "the scan could not run here" (for example a repository outside your user scope); a warning-level verdict, any finding, a partial scan, another remote, branch or API URL, or a run with `--repository-key` is scanned again. With `--staged`, the CLI reads the version in the Git index and leaves later edits out of the scan. It scans automatically detected files even if you deleted the working copy after staging. An explicitly named file must exist both on disk and in the index. A file stored with Git LFS has only its pointer in the index, so the CLI scans the working copy when its size and SHA-256 match that pointer. When they do not match, the file is larger than 512 KB, or the pointer uses Git LFS extensions, its contents are not scanned and the CLI prints a notice on stderr with the number of such files.
 
 When your organization defines prevention (FastScan) workflows, the scan response carries a server verdict and that verdict decides the exit code instead of the default `--fail-on` threshold — `Block` fails the run, `Warn` and `Success` do not, even when High/Critical findings are present. An explicitly passed `--fail-on <severity>` stays a floor (findings at or above it still fail the run under a `Success` verdict), and `--fail-on none` always keeps exit 0 (report-only). Without a verdict the `--fail-on` behavior is unchanged.
 
@@ -734,14 +745,25 @@ The response body goes to stdout (raw when piped, so it composes with `jq`); exi
 
 ### Threat Model
 
-Perform STRIDE-based threat analysis on feature specs, requirements, or architectural changes. Agent skill: `guardian-threat-model`.
+Threat model a feature spec, requirements, or architectural change and save the analysis in Apiiro. Agent skill: `guardian-threat-model`.
 
 ```bash
-apiiro threat-model "Add REST API for file uploads to S3"
-apiiro threat-model "Implement OAuth2 with PKCE" --title "Auth redesign"
-apiiro threat-model "Add webhook support" -o json
-apiiro threat-model "Migrate sessions to JWT" -f threat-report.md
+apiiro threat-model "Add a REST API that accepts file uploads and stores them in S3"
+apiiro threat-model "Implement OAuth2 with PKCE for the mobile app login flow" --title "Auth redesign"
+apiiro threat-model "Send signed webhooks to third-party integrations when an invoice is paid" --repository-key <key>
+apiiro threat-model "Let finance admins export monthly partner billing records to CSV" --application-key <key> --yes
+apiiro threat-model "Migrate user sessions from cookies to JWT tokens" -o json
 ```
+
+The command asks for confirmation before it sends anything. Use `--yes` to skip the question. Declining or running without a terminal and without `--yes` exits 130 without sending anything. You can link the analysis to one repository or application.
+
+Use `--title` to name the analysis. Otherwise, the name uses the first eight words of the description (up to 64 characters) and a short random suffix.
+
+The CLI uploads the approved text as a Markdown file and prints the saved link to stderr as soon as Apiiro accepts it, including with `-o json` or `-f`. Pressing Ctrl-C while waiting exits 130 but leaves the saved analysis in Apiiro. Use the link to check it instead of submitting again.
+
+The result lists threats and countermeasures. If the wait times out after 390 seconds (or the duration set by `--timeout`), the command returns the link and the last known status (`Pending` or `Running`).
+
+If saving is disabled or your Apiiro version doesn't support it, the CLI analyzes the text without saving it. The output says it wasn't saved (`analysis.saved: false` in JSON). Repository context is preserved. Application targets require saving. For other submission failures, the command explains why and exits 1. A submission is never repeated: if its outcome is unknown, check the Threat Modeling page before trying again.
 
 ### Ask
 
@@ -849,7 +871,7 @@ The Claude Code prevention hooks also report each commit a Claude Code shell com
 
 On git 2.54 or later, `apiiro hooks git install` uses [hooks defined in the git config](https://git-scm.com/docs/git-hook/2.54.0) instead of `core.hooksPath`: it writes its hook scripts to `~/.apiiro/git-config-hooks` and sets `hook.apiiro-commit-report.*`, `hook.apiiro-commit-scan.*` and `hook.apiiro-pre-push.*` (`command` and `event` for each) in your global git config. Git runs these hooks in addition to each repository's own hooks, husky's and the pre-commit framework's included, so `core.hooksPath` stays unset and none of the pass-through caveats above apply. An existing `core.hooksPath` install is moved over. The git version is read from the `git` on your `PATH` when you install. Git older than 2.54 ignores hooks in the git config, and so does an older git bundled with an IDE or desktop client: on a machine where such a git makes commits, install with `--hooks-path`, which works as described above on any git version.
 
-With `--scan`, the `pre-commit` hook scans every commit; without it, it scans only when your organization turns the pre-commit scan on in Apiiro, and otherwise does nothing. The CLI checks that setting at most every 10 minutes; when you are not signed in or Apiiro does not answer within 2 seconds, the hook does not scan. The scan is the same as `apiiro fast-scan all --staged` (secrets and OSS) and stops the commit when your organization's policy blocks it, or, when no policy applies, on a High or Critical finding that points to a file and is not listed in `.apiiro/scan-ignore.json`, the same rule as the coding-agent hooks. Findings under an `Allow` or `Warn` verdict, and Medium or Low findings without a policy, are printed but do not stop the commit. `apiiro fast-scan all --staged` run by hand still fails on any finding by default. A scan that cannot run never stops a commit: when you are not signed in, the repository is not monitored, Apiiro is slow or unreachable, or the whole scan takes longer than 15 seconds, the commit goes through with a warning. A commit that a coding-agent hook already scanned with the same staged files is not scanned again. `git commit --no-verify` skips the hook, as it skips every `pre-commit` hook. A later `apiiro hooks git install` without `--scan` keeps scanning every commit, and `apiiro hooks update` adds the `pre-commit` and `pre-push` hooks next to a `post-commit` hook from an earlier version, with the scan left to your organization's setting; `apiiro hooks git uninstall` and `apiiro uninstall` remove them.
+With `--scan`, the `pre-commit` hook scans every commit; without it, it scans only when your organization turns the pre-commit scan on in Apiiro, and otherwise does nothing. The CLI checks that setting at most every 10 minutes; when you are not signed in or Apiiro does not answer within 2 seconds, the hook does not scan. The scan is the same as `apiiro fast-scan all --staged` (secrets and OSS) and stops the commit when your organization's policy blocks it, or, when no policy applies, on a High or Critical finding that points to a file and is not listed in `.apiiro/scan-ignore.json`, the same rule as the coding-agent hooks. Findings under an `Allow` or `Warn` verdict, and Medium or Low findings without a policy, are printed but do not stop the commit. `apiiro fast-scan all --staged` run by hand still fails on any finding by default. A scan that cannot run never stops a commit: when you are not signed in, the repository is not monitored, Apiiro is slow or unreachable, or the whole scan takes longer than 15 seconds, the commit goes through with a warning. A commit that a coding-agent hook already scanned with the same staged files is not scanned again. `git commit --no-verify` skips the hook, as it skips every `pre-commit` hook. When the hook would have scanned the commit (with `--scan`, or when your organization's pre-commit scan setting is on), the `post-commit` hook then reports the skipped scan to your Apiiro tenant (see [Privacy & Telemetry](#privacy--telemetry)). Commits that never run `pre-commit` (merge commits, and the commits that a rebase, cherry-pick or revert replays) are not reported,. A `--no-verify` commit made by a coding agent with the Apiiro prevention hooks installed is reported by both the agent's hook and the `post-commit` hook. In Claude Code the two reports share one id, so they become one record; for other coding agents the commit is recorded twice. A later `apiiro hooks git install` without `--scan` keeps scanning every commit, and `apiiro hooks update` adds the `pre-commit` and `pre-push` hooks next to a `post-commit` hook from an earlier version, with the scan left to your organization's setting; `apiiro hooks git uninstall` and `apiiro uninstall` remove them.
 
 The file and reference hooks run in the background (Claude Code does not wait on them before continuing), each capped at a few seconds so a slow network never leaves a process behind. In a headless `claude -p` run, Claude Code can end the session before a background hook finishes, so a fragment from the run's final tool call may not be recorded.
 
@@ -857,7 +879,9 @@ Restart Claude Code after installing or uninstalling its plugin for the change t
 
 Codex runs a hook only after you trust it once: run `codex` in a terminal, type `/hooks`, and trust each Apiiro entry (one per hook). Until then Codex skips the hook silently — the desktop app does not prompt — and editing a hook requires trusting that entry again. `apiiro hooks update` (also run by `apiiro update`) repairs existing Cursor, Codex, Copilot CLI, opencode, and direct Claude Code user installs whose entries are missing or outdated, including hooks that still point at a removed Homebrew version (a machine-wide managed install is left to your administrator); review the changed Codex entries in `/hooks` afterwards.
 
-When your organization defines prevention workflows, the commit scan carries a server verdict and each host renders it through its own hook protocol. A `Block` verdict stops the commit on every host, with the matched workflows and the findings behind them. Each finding carries the fix data the scan returns for it — the upgrade version and advisory IDs for a vulnerable dependency, the remediation for a malicious package, the secret type — so the coding agent can fix it and commit again for a fresh scan. `fast-scan` prints the same lines under each new finding. A `Warn` verdict lets the commit through, and whether you see the warning depends on the host:
+Direct CLI hook installs for Claude Code, Codex and Cursor also check agent commits after they land. The CLI sends changed files only to the AI SAST and IaC scanners your organization enables. These findings are advisory and can consume ACUs. Disabling commit scanning turns off both checks.
+
+When your organization defines prevention workflows, the pre-commit scan carries a server verdict and each host renders it through its own hook protocol. A `Block` verdict stops the commit on every host, with the matched workflows and the findings behind them. Each finding carries the fix data the scan returns for it — the upgrade version and advisory IDs for a vulnerable dependency, the remediation for a malicious package, the secret type — so the coding agent can fix it and commit again for a fresh scan. `fast-scan` prints the same lines under each new finding. A `Warn` verdict lets the commit through, and whether you see the warning depends on the host:
 
 | Host | `Warn` verdict |
 |------|----------------|
@@ -965,7 +989,7 @@ Separately from analytics, the Claude Code prevention hooks report each commit a
 
 To keep itself on your organization's version, the CLI asks **your own Apiiro tenant** for the version setting about once an hour while you use it. That request carries the operating system, processor architecture, install method, update state, last update error, the latest stable version the CLI found, and a random id for this account on this machine, so your administrators can see which versions are in use. It is only sent when you are signed in, and it never contains code or repository data.
 
-Likewise, a bypassed pre-commit scan is also reported to **your own Apiiro tenant**, so your administrators can see in the Guardian actions log that a scan was skipped. That report carries your repository's git URL, branch, and the coding-agent surface — the same repository context the scans themselves send — and never any file content or findings. It is a security record rather than product analytics, so neither the analytics opt-out above nor `apiiro hooks config disable disablePreCommitScan` suppresses it; it is only sent when you are signed in to Apiiro, and a failure to send it never blocks your commit.
+Likewise, a bypassed pre-commit scan is also reported to **your own Apiiro tenant**, so your administrators can see in the Guardian actions log that a scan was skipped. When the git `pre-commit` hook from `apiiro hooks git install` would have scanned a commit (installed with `--scan`, or your organization's pre-commit scan setting is on), a commit made with `git commit --no-verify` outside a coding agent is reported the same way by the git `post-commit` hook, with `git` as the surface. That report carries your repository's git URL, branch, the coding-agent surface and, for a commit made in a coding agent, the agent's session id — the same repository context the scans themselves send — and never any file content or findings. A coding-agent report can also carry the ID of an earlier scan that blocked or warned on the same change. The Git post-commit report includes the resulting commit SHA so Apiiro can compare the pushed change with that scan. It is a security record rather than product analytics, so neither the analytics opt-out above nor `apiiro hooks config disable disablePreCommitScan` suppresses it; it is only sent when you are signed in to Apiiro, and a failure to send it never blocks your commit.
 
 The contents of the prompt hook's local enrichment log (see [Hooks](#hooks)) stay on your machine and are never sent to Apiiro or included in analytics.
 

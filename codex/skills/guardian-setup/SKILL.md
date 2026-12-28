@@ -45,9 +45,6 @@ apiiro fast-scan config 2>&1
 
 # Guardian
 apiiro ask "test" --global 2>&1
-
-# Threat Modeling
-apiiro threat-model "test" 2>&1
 ```
 
 For each command, check the output:
@@ -55,6 +52,8 @@ For each command, check the output:
 - Otherwise → the feature is **available**
 
 `-f/--file` is an output flag on every command (it saves the result to a file), so do not pass it to probe a feature.
+
+Do not probe threat modeling: `apiiro threat-model` saves every analysis it runs. Tell the user it reports whether it is available the first time they use it.
 
 Present a summary table to the user showing which features are enabled and which are not. For disabled features, note: "Contact your Apiiro administrator to enable this feature."
 
