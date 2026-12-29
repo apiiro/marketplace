@@ -1,6 +1,6 @@
 ---
 name: guardian-threat-model
-description: "Use when the user wants an Apiiro threat model of a design, spec, or proposed change before implementation (\"threat model this feature\", \"what could go wrong with this design\"). Existing code: guardian-query."
+description: "Use when the user wants an Apiiro threat model of a design, spec, ticket, or proposed change before implementation (\"threat model this feature\", \"threat model PAY-412\", \"what could go wrong with this design\"). Existing code: guardian-query."
 ---
 
 # Apiiro Threat Model
@@ -19,6 +19,21 @@ apiiro threat-model generate-risks <analysis-id> --countermeasure <threat-id>:<c
 `show` prints the value to pass to `--countermeasure` for each countermeasure. Repeat the option to select several. In a noninteractive shell, `generate-risks` without `--yes` prints the exact selection and exits 130 without sending it. Show that selection to the user and get approval, then run the same command with `--yes`. Never choose countermeasures or add `--yes` on your own.
 
 Relay permission, policy and conflict errors as they are. If the outcome is unknown, don't run `generate-risks` again: run `show` to see which countermeasures are confirmed and ask the user how to proceed.
+
+## Tickets
+
+If the user gives a Jira or Azure DevOps ticket, pass its key, work item number (`60663` or `AB#60663`) or link. Prefer the link when the user gave one, because Apiiro uses the site or organization to distinguish tickets with the same ID.
+
+```bash
+apiiro threat-model --ticket PAY-412 --yes
+apiiro threat-model --ticket "https://dev.azure.com/acme/Payments/_workitems/edit/60663" -o json --yes
+```
+
+Show the user the exact command and get approval before running it with `--yes`: a ticket without a current threat model starts an analysis that counts toward the daily ticket quota. The CLI sends the key, number or link you approved, and Apiiro finds the repositories from the linked pull requests. `--repository-key`, `--application-key` and `--title` don't apply. If the user named a repository or application, tell them it can't be applied.
+
+Show the returned threats, countermeasures and link. If `analysis.status` is `Pending`, tell the user the analysis is still running and that running the same command later returns the result. If the outcome is unknown, running the same command again is safe while the analysis is pending, but ask the user first.
+
+If the command says ticket analysis is unavailable, or reports a denial, quota, ambiguous ID or ineligible ticket, relay that and stop. Don't pass the ticket's key, link or text as a description instead unless the user asks for that.
 
 ## Usage
 

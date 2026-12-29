@@ -765,6 +765,24 @@ The result lists threats and countermeasures. If the wait times out after 390 se
 
 If saving is disabled or your Apiiro version doesn't support it, the CLI analyzes the text without saving it. The output says it wasn't saved (`analysis.saved: false` in JSON). Repository context is preserved. Application targets require saving. For other submission failures, the command explains why and exits 1. A submission is never repeated: if its outcome is unknown, check the Threat Modeling page before trying again.
 
+#### Tickets
+
+Get the threat model of a Jira or Azure DevOps ticket by key, work item number (`60663` or `AB#60663`) or link. Links work with or without `https://`, and Jira service portal links work too.
+
+```bash
+apiiro threat-model --ticket PAY-412
+apiiro threat-model --ticket 60663 -o json
+apiiro threat-model --ticket "https://acme.atlassian.net/browse/PAY-412" --yes
+```
+
+If the ticket has a current threat model, Apiiro returns it without using quota. Otherwise Apiiro runs a new analysis, which counts toward the daily ticket quota. The command asks for confirmation before it contacts Apiiro. `--yes` skips the question, and declining exits 130 without sending anything.
+
+The CLI sends the key, number or link you approved. Apiiro reads the ticket and finds its repositories from the linked pull requests, so `--repository-key`, `--application-key` and `--title` don't apply. Apiiro checks the link against the Jira site or Azure DevOps organization before starting an analysis. A mismatched or ambiguous link stops the request.
+
+The result lists threats and countermeasures with a link to the saved threat model, when Apiiro has a page for it. While an analysis is running, the command repeats the request until the result is ready, and temporary server or network errors don't end the wait. After 390 seconds (or the duration set by `--timeout`), it reports that the analysis is still pending and exits 0. Run the same command again to get the result. A pending analysis isn't started twice. In JSON, `analysis.status` is `Current` or `Pending`.
+
+If ticket analysis is unavailable, the ticket ID matches more than one project, the ticket isn't eligible, access is denied or the quota is used up, the command explains why and exits 1. It never analyzes the key or link as text.
+
 ### Ask
 
 Query Apiiro's AI agent for security analysis and insights. Agent skill: `guardian-query`.
