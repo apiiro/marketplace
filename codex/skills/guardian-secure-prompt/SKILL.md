@@ -25,4 +25,6 @@ On `unknown command 'secure-prompt'` (older CLI), use `apiiro guardian secure-pr
 
 Options: `--repository-key <key>`, `--force` (bypass classifier gate), `-o, --output <json|text>` (default: text), `-f, --file <path>`.
 
+If the task is for a Jira or Azure DevOps ticket, keep its key or link in the prompt. When the organization has ticket countermeasures turned on, the result also lists the open countermeasures from the threat model of that ticket, its epic or its parent. A Jira key in the current branch name works too, unless you pass `--repository-key`.
+
 Text output returns the original prompt followed by the security requirements (or the prompt unchanged when there's nothing to add). JSON output includes `success`, `enrichment`, `gate_decision`, and `error` fields.

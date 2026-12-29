@@ -293,7 +293,7 @@ Results support `--wait`, `--timeout <seconds>` (default: 300), `-o json|text`, 
 
 ### Quick Scans
 
-Scan changed or staged files for secrets, OSS vulnerabilities, AI SAST code weaknesses, and IaC misconfigurations. The default runs all four scanners. AI SAST can take several minutes. Requires a git repository with a remote. A `--staged` scan (the pre-commit hook) or an IDE scan skips a repository Apiiro does not monitor before uploading file contents. A scan you run yourself also covers unmonitored repositories, such as an open-source project you are evaluating; a repository Apiiro does not know needs an organization-wide Apiiro user scope. Skipped scans are reported with a reason.
+Scan changed or staged files for secrets, OSS vulnerabilities, AI SAST code weaknesses, and IaC misconfigurations. The default runs all four scanners. AI SAST can take several minutes. Requires a git repository with a remote. A `--staged` scan (the pre-commit hook) or an IDE scan skips a repository Apiiro does not monitor before uploading file contents, unless your organization has a fast-scan workflow scoped to "Any repository". A scan you run yourself also covers unmonitored repositories, such as an open-source project you are evaluating; a repository Apiiro does not know needs an organization-wide Apiiro user scope or such a workflow. Skipped scans are reported with a reason.
 
 ```bash
 apiiro scans trigger --type quick --yes
@@ -310,7 +310,7 @@ The old names still work. `diff-scan` is a hidden, deprecated alias with its ori
 
 ### Fast Scan
 
-Quick local scanning for secrets and OSS vulnerabilities. Requires a git repository with an `origin` remote. `--staged` and IDE scans skip unmonitored repositories before uploading file contents; a scan you run yourself also covers unmonitored repositories. Skipped scans are not reported as clean. Auto-detects changed files in the current git repo. Agent skill: `guardian-scan`.
+Quick local scanning for secrets and OSS vulnerabilities. Requires a git repository with an `origin` remote. `--staged` and IDE scans skip unmonitored repositories before uploading file contents, unless your organization has a fast-scan workflow scoped to "Any repository"; a scan you run yourself also covers unmonitored repositories. Skipped scans are not reported as clean. Auto-detects changed files in the current git repo. Agent skill: `guardian-scan`.
 
 ```bash
 apiiro fast-scan secrets            # Scan for secrets
@@ -824,6 +824,8 @@ Enhance a coding task with security considerations. Requires a repository monito
 apiiro secure-prompt "Add a file upload endpoint"
 ```
 
+When your organization has ticket countermeasures turned on and the task names a Jira or Azure DevOps ticket (`ABC-123`, `AB#123`, or a link), the result also lists the open countermeasures from that ticket's Apiiro threat model, or from its epic or parent when the ticket has none. A Jira key in the current branch name works too, unless you pass `--repository-key`. Apiiro does not start a new threat model for a ticket that has none.
+
 The old `apiiro guardian query` and `apiiro guardian secure-prompt` names still work but are deprecated.
 
 ### Hooks
@@ -876,6 +878,8 @@ apiiro hooks update --dry-run       # Preview without making changes
 Earlier versions also installed git hooks (`pre-commit`, `post-commit` and `post-rewrite`) through `apiiro hooks pre-commit install`. That command is gone (commits are scanned by the coding-agent hooks, and by `apiiro hooks git install --scan` when you choose it), and `apiiro hooks update` (also run by `apiiro update`) and `apiiro uninstall` remove the hooks it installed from the current repository's `.git/hooks`, restoring any hook they ran in front of (kept as `<hook>.pre-apiiro`). In a global `core.hooksPath` directory, `update` leaves a small pass-through in their place that scans and reports nothing, so your repositories' own hooks keep running and a failing `pre-commit` hook of yours still stops the commit; `uninstall` removes the pass-through, unless other hooks in `~/.apiiro/git-hooks` keep `core.hooksPath` in use, and unsets `core.hooksPath` once that directory is empty. To scan staged files from a git hook of your own, run `apiiro fast-scan all --staged` (see [pre-commit](#pre-commit)).
 
 With server support for session context, the Claude Code and opencode file and reference context hooks send bounded repo-relative file paths and sanitized ticket/link references so follow-up prompts retain the task context. A link reference keeps only its scheme and host, so paths, query strings, and credentials never leave your machine. These file and reference hooks send no edit contents, diffs, or tool response bodies and never block an edit. When Guardian supports it, the Claude Code and Codex prompt hooks also send the agent's last full answer to the previous prompt, read from the last 1 MiB of the transcript. The CLI sends it unredacted, and it can contain code. Guardian redacts secret patterns in it, does not store it, and keeps at most about 1,500 characters of it as model context. Before it reads the transcript, the hook asks Guardian with the signed-in user's token whether this is still on, and skips the answer if Guardian says no or does not respond. With `disableEnrichSession` enabled, the hook skips reading the transcript and sharing the answer.
+
+The Claude Code, Codex and opencode prompt hooks also send the current branch name of a repository that Apiiro monitors, so Apiiro can find the ticket that a branch such as `user/ABC-123-upload` is for.
 
 Each prompt request still includes a fixed status code indicating whether the hook sent the answer or why it skipped it. The code can indicate a CI or remote session or a disabled setting. It contains no prompt or transcript text.
 

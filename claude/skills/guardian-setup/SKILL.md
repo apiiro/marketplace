@@ -1,13 +1,19 @@
 ---
 name: guardian-setup
-description: "Use to install, update, or authenticate the Apiiro CLI, verify its version and available features, offer the optional prevention hooks, or when an apiiro command fails with not found or auth errors."
+description: "Use to install, update, or authenticate the Apiiro CLI, verify its version and available features, or when an apiiro command fails with not found or auth errors."
 ---
+
+**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+
+- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
+- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
+- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
 
 You are setting up Apiiro. Do the following in order and confirm each step.
 
-Steps 4, 6 and 7 make lasting changes to the user's machine. Before each one, tell the user what it will install or change and where, and run it only after they agree. If they decline, skip that step and continue with the next one. Steps 1, 2, 3, 5 and 8 only check, sign in or read state.
+Steps 4 and 6 make lasting changes to the user's machine. Before each one, tell the user what it will install or change and where, and run it only after they agree. If they decline, skip that step and continue with the next one. Steps 1, 2, 3, 5 and 7 only check, sign in or read state.
 
-The CLI keeps itself on the version the organization selects in Apiiro. Most `apiiro` commands, including the feature checks in step 5 and the dry run in step 6, can first download that version and refresh installed hooks, restoring any hook entry that is missing or outdated; `login`, `auth`, `update` and `doctor` never do. Tell the user this once, and continue only after they agree. If the CLI is missing, tell them when you ask them to install it in step 1. If it is already installed, tell them before the first such command. If they would rather turn automatic updates off, they can run `apiiro update --disable` first; `apiiro uninstall` removes the skills and hooks the CLI installed.
+Step 4 is the one exception to running with automatic updates off: run `apiiro update --check` and `apiiro update` without `APIIRO_AUTO_UPDATE=off`, because the update command does nothing while updates are off. Outside this plugin the CLI keeps itself on the version the organization selects in Apiiro: `apiiro` commands the user runs in a terminal, and prevention hooks they installed themselves, can download that version. Tell the user this once, when you ask them to install the CLI in step 1, or before step 4 if it is already installed. `apiiro update --disable` turns automatic updates off for their account on this machine; `apiiro uninstall` removes the skills and hooks the CLI installed.
 
 ## 1. Install Apiiro CLI
 
@@ -31,9 +37,9 @@ The CLI keeps itself on the version the organization selects in Apiiro. Most `ap
 
 ## 4. Check for a newer version
 
-- Run: `apiiro update --check`
-- The CLI updates itself to the version the organization selects in Apiiro, for every install method (Homebrew and npm included); tell the user this. If a newer version is available, ask before running `apiiro update` to install it now; an update also refreshes installed hook files. Saying no only skips updating now: other `apiiro` commands still update it unless automatic updates are off
-- If automatic updates are off on this machine (`APIIRO_AUTO_UPDATE=off` or `apiiro update --disable`), say so; `apiiro update --enable` turns them back on
+- Run: `apiiro update --check` (it only checks)
+- If a newer version is available, tell the user and ask before running `apiiro update` to install it now. Tell them an update also refreshes the hook files they installed. If they decline, continue on the installed version: the skills in this plugin do not update it
+- If it reports that automatic updates are off on this machine, say so and continue; `apiiro update --enable` turns them back on, and that is the user's choice
 
 ## 5. Check available features
 
@@ -41,10 +47,10 @@ Probe which features are enabled for the user's environment. Run these commands 
 
 ```bash
 # Fast Scan (secrets + OSS) — fetches the tenant's scan configuration
-apiiro fast-scan config 2>&1
+APIIRO_AUTO_UPDATE=off apiiro fast-scan config 2>&1
 
 # Guardian
-apiiro ask "test" --global 2>&1
+APIIRO_AUTO_UPDATE=off apiiro ask "test" --global 2>&1
 ```
 
 For each command, check the output:
@@ -57,19 +63,7 @@ Do not probe threat modeling: `apiiro threat-model` saves every analysis it runs
 
 Present a summary table to the user showing which features are enabled and which are not. For disabled features, note: "Contact your Apiiro administrator to enable this feature."
 
-## 6. Offer prevention hooks
-
-`apiiro init` detects Claude Code, Cursor, GitHub Copilot CLI, OpenAI Codex, and opencode, and installs the skills and the prevention hooks (session context, prompt enrichment where the host supports it, and commit scanning) into each one's configuration. In Claude Code it adds the Apiiro marketplace and enables the Apiiro prevention plugins in `~/.claude/settings.json`. The hooks send the user's prompts, the files a commit scan checks, and commit details to their Apiiro tenant (privacy: https://github.com/apiiro/marketplace#privacy--telemetry, support: https://support.apiiro.com). This is a lasting change to those agents, so offer it; never run it unasked:
-
-- First run `apiiro init --dry-run` and show the user which agents and files it would change. Ask whether to install, and for which agents (`--claude`, `--cursor`, `--copilot`, `--codex`, `--opencode` limit it to one host; `--skills-only` skips the hooks)
-- Only after the user agrees, run `apiiro init` with the options they chose, then `apiiro doctor` to verify the result. Tell them `apiiro uninstall` removes what it installed. The Codex and Copilot CLI hooks need a 2026.09.09 or newer CLI — upgrade first if `apiiro --version` is older
-- Claude Code, Codex, and opencode enrich each prompt; Cursor and Copilot CLI get session context plus commit scanning, because neither host's prompt hook can inject context
-- Codex runs a hook only after it is trusted once: tell the user to run `codex` in a terminal, type `/hooks`, and trust each Apiiro entry. Until then Codex skips the hooks silently, and a changed or newly added entry (for example after `apiiro hooks update`) needs trusting again
-- If you are running from the Apiiro Claude Code plugin, Claude Code already has the skills: when the user declines the hooks, offer nothing more for Claude Code
-- For skills without prevention hooks in other agents, offer `apiiro agents install` instead and run it only after the user agrees (`--agent claude|cursor|copilot|codex|opencode` for one host, `--all` for every known host); `apiiro agents status` shows what is installed
-- If anything was installed, tell the user to restart Claude Code
-
-## 7. Offer status line setup (Claude Code only)
+## 6. Offer status line setup (Claude Code only)
 
 Apiiro can add a 🛡️ shield to the Claude Code status line that appears when Apiiro Guardian is active.
 
@@ -153,10 +147,10 @@ fi
 
 **Important:** Claude Code pipes a JSON object to the status line script via stdin. The script must read stdin once (e.g., `input=$(cat)`) and parse fields from that variable. Do not read stdin again for the Apiiro check — reuse the existing variable. Check the script to confirm the variable name before appending.
 
-## 8. Verify and finish
+## 7. Verify and finish
 
 - Run: `apiiro doctor` — checks CLI version, auth, per-agent skills, plugin status, hook integrity, pre-commit hook, and hook toggles in one report
-- Explain anything it flags. For a repair that changes the user's files or settings, say what it changes and run it only after the user agrees
+- Explain anything it flags. For a repair that changes the user's files or settings, say what it changes and give the user the command to run themselves
 
 Tell the user they are all set! Summarize:
 - Which features are available in their environment

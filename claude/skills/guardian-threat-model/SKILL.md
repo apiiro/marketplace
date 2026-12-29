@@ -3,6 +3,12 @@ name: guardian-threat-model
 description: "Use when the user wants an Apiiro threat model of a design, spec, ticket, or proposed change before implementation (\"threat model this feature\", \"threat model PAY-412\", \"what could go wrong with this design\"). Existing code: guardian-query."
 ---
 
+**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+
+- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
+- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
+- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
+
 # Apiiro Threat Model
 
 Threat model a design, feature spec, or architectural change. If saving is disabled or the Apiiro version doesn't support it, the text is analyzed without saving, except with application targets. When `analysis.saved` is false, tell the user it wasn't saved and don't offer risk creation or a link. This is for proactive analysis of *proposed* changes — for questions about *existing* code, use the guardian-query skill instead.
