@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "apiiro",
-  "version": "1.25.1",
+  "version": "1.25.2",
   "description": "Apiiro security plugins for Claude Code",
   "owner": {
     "name": "Apiiro"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "apiiro",
-      "description": "Apiiro security skills for Claude Code. Skills that use the Apiiro CLI need it installed and signed in: setup asks you to install it and signs you in. The skills run the CLI with automatic updates off and install no hooks; you update the CLI yourself.",
+      "description": "Apiiro security skills for Claude Code. They need access to your organization's Apiiro and a signed-in apiiro command.",
       "source": "./claude",
       "category": "security",
       "skills": [
@@ -21,7 +21,6 @@
         "./skills/guardian-risks",
         "./skills/guardian-scan",
         "./skills/guardian-secure-prompt",
-        "./skills/guardian-setup",
         "./skills/guardian-threat-model"
       ]
     },

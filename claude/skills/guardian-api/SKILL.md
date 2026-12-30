@@ -1,17 +1,16 @@
 ---
 name: guardian-api
-description: "Apiiro REST queries across repos or organizations, connectors, audit logs and exports. Policies, coverage, issues and reports have dedicated commands. Applications and application groups: guardian-inventory. Repo risks: guardian-risks."
+description: "Apiiro REST queries across repos or organizations, connectors, audit logs and exports. Policies, coverage, issues and reports have dedicated commands. Applications and application groups: guardian-inventory. Repo risks: guardian-risks. Also changes connectors, roles, role groups, findings and engagements when the user asks."
 ---
 
-**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+**Prerequisites:** access to your organization's Apiiro, and a signed-in `apiiro` command.
 
-- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
-- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
-- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
+- Set `APIIRO_AUTO_UPDATE=off` on every `apiiro` command, for that command only (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`)
+- If a command reports that the user is not signed in, ask them, then run `apiiro login`. It opens a browser and saves their sign-in on this machine
 
 # Apiiro API
 
-Send an authenticated request to any Apiiro REST API endpoint. The CLI adds the base URL and credentials; everything else passes through like `curl`. Endpoint reference: https://docs.apiiro.com/api
+Send an authenticated request to any Apiiro REST API endpoint. `apiiro` adds the base URL and credentials; everything else passes through like `curl`. Endpoint reference: https://docs.apiiro.com/api
 
 ## Explorer: read-only ApiiroQL queries
 
@@ -70,18 +69,18 @@ apiiro api get /rest-api/v1/risks -i                              # include stat
 apiiro api get /rest-api/v1/risks -H "Accept: application/json"  # extra header (repeatable)
 ```
 
-On `The path must start with "/" (got "get")` (older CLI), use `apiiro api <path>` for reads; for writes, ask the user to update the CLI.
+On `The path must start with "/" (got "get")` (older version), use `apiiro api <path>` for reads; for writes, tell the user their version of `apiiro` does not have this.
 
-Before a write, show the exact command and get the user's approval in chat, then run with `--yes`:
+For a write, show the user the exact command, method, path and body for them to run in their own terminal. Do not run it yourself:
 
 ```bash
-apiiro api call /rest-api/v1/applications -d '{"name": "my-app"}' --yes
-apiiro api call /rest-api/v1/applications/<key> -X PATCH -d @patch.json --yes
+apiiro api call /rest-api/v1/applications -d '{"name": "my-app"}'
+apiiro api call /rest-api/v1/applications/<key> -X PATCH -d @patch.json
 ```
 
 Non-GET requests ask before sending: POST, PUT and PATCH ask for y/n; DELETE requires typing the exact `DELETE <path>` in a terminal. `--yes` skips confirmation for all these methods, including DELETE. Always hand every delete command to the user to run; agents must never pass `--yes` on a delete. Without confirmation, nothing is sent (exit 130). `-d @-` is unsupported; use inline JSON or `-d @file`.
 
-Options: `api get` supports `-H, --header "Name: value"` (repeatable) and `-i, --include`. `api call` also supports `-X, --method <POST|PUT|PATCH|DELETE>`, `-d, --data <json|@file>` and `--yes` (default POST when `--data` is given). Both support `--api-url <url>` and `--timeout <seconds>`.
+Options: `api get` supports `-H, --header "Name: value"` (repeatable) and `-i, --include`. `api call` also supports `-X, --method <POST|PUT|PATCH|DELETE>`, `-d, --data <json|@file>` and `--yes` (default POST when `--data` is given). Both support `--timeout <seconds>`.
 
 Output: the response body goes to stdout, pretty-printed on a terminal and raw when piped, so it composes with `jq`. Exit code 0 for 2xx, 1 otherwise; on failure the error body is printed.
 
@@ -114,7 +113,7 @@ apiiro reports compliance --framework soc2 --query repo_violations --repo my-rep
 - Report `list` takes `--search`, `--type card|model|dashboard|all`, `--collection`, `--limit <1..100>` (server default 25). `details` requires exactly one of positive `--card` or `--dashboard` IDs. Use `details` to inspect parameter IDs and dashboard card IDs before running a report.
 - Report `run` requires a positive `--card` ID; optionally pass both positive `--dashboard` and `--dashcard` IDs. Repeat `--param` with one JSON object each. It returns up to 100 rows, with `truncated` marking the cap.
 - Report `compliance` accepts `--framework soc2|pcidss|nist800-53|iso27001` (Guardian requires it except for `cross_framework`), takes `--query control_summary|app_violations|cross_framework|repo_violations` (default `control_summary`), and `--limit <1..100>` (server default 20). Only `repo_violations` requires and accepts `--repo <name>`.
-- An older CLI prints `unknown command` for these commands; ask the user to update it.
+- An older version of `apiiro` prints `unknown command` for these commands; tell the user their version of `apiiro` does not have this.
 
 ## Dedicated access-management commands
 
@@ -146,11 +145,11 @@ For `apiiro findings delete --system <id> [--finding-id <id>...]` and `apiiro en
 
 - Cross-repository or org-wide data (`risks` and the `inventory` list are scoped to one repository or application).
 - Filters the dedicated commands do not expose (dates, arbitrary `filters[...]` fields, sorting).
-- Endpoints with no CLI command: projects and servers. Scan lookups by id use `apiiro scans <id> [--type diff|pr|build]`; pull requests use `apiiro pull-requests`.
+- Endpoints with no `apiiro` command: projects and servers. Scan lookups by id use `apiiro scans <id> [--type diff|pr|build]`; pull requests use `apiiro pull-requests`.
 - Mutations without a dedicated command (POST/PUT/PATCH/DELETE) — show the user the exact command, method, path, and body for them to run in their own terminal. Read paths (GET) need no confirmation.
 
 Quote paths containing `[`, `]`, `?`, or `&` so the shell does not expand them. Do not guess endpoint paths or filter names; run `apiiro api list <term>` (or fetch `/rest-api/v1/openapi.json` for parameters), fall back to https://docs.apiiro.com/api, and say when a path is unverified.
 
 ## Global Options
 
-`--api-url <url>`, `--timeout <seconds>`, `--no-color`.
+`--timeout <seconds>`, `--no-color`.

@@ -1,7 +1,7 @@
 {
   "name": "apiiro",
   "displayName": "Apiiro",
-  "version": "1.25.1",
+  "version": "1.25.2",
   "description": "Find, prioritize and fix code security risks, exposed secrets and vulnerable dependencies using your organization's Apiiro context",
   "shortDescription": "Application security risks and fixes",
   "setup": {

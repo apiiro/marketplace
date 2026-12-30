@@ -3,11 +3,10 @@ name: guardian-threat-model
 description: "Use when the user wants an Apiiro threat model of a design, spec, ticket, or proposed change before implementation (\"threat model this feature\", \"threat model PAY-412\", \"what could go wrong with this design\"). Existing code: guardian-query."
 ---
 
-**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+**Prerequisites:** access to your organization's Apiiro, and a signed-in `apiiro` command.
 
-- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
-- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
-- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
+- Set `APIIRO_AUTO_UPDATE=off` on every `apiiro` command, for that command only (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`)
+- If a command reports that the user is not signed in, ask them, then run `apiiro login`. It opens a browser and saves their sign-in on this machine
 
 # Apiiro Threat Model
 
@@ -35,7 +34,7 @@ apiiro threat-model --ticket PAY-412 --yes
 apiiro threat-model --ticket "https://dev.azure.com/acme/Payments/_workitems/edit/60663" -o json --yes
 ```
 
-Show the user the exact command and get approval before running it with `--yes`: a ticket without a current threat model starts an analysis that counts toward the daily ticket quota. The CLI sends the key, number or link you approved, and Apiiro finds the repositories from the linked pull requests. `--repository-key`, `--application-key` and `--title` don't apply. If the user named a repository or application, tell them it can't be applied.
+Show the user the exact command and get approval before running it with `--yes`: a ticket without a current threat model starts an analysis that counts toward the daily ticket quota. `apiiro` sends the key, number or link you approved, and Apiiro finds the repositories from the linked pull requests. `--repository-key`, `--application-key` and `--title` don't apply. If the user named a repository or application, tell them it can't be applied.
 
 Show the returned threats, countermeasures and link. If `analysis.status` is `Pending`, tell the user the analysis is still running and that running the same command later returns the result. If the outcome is unknown, running the same command again is safe while the analysis is pending, but ask the user first.
 
@@ -58,6 +57,6 @@ Show the user the exact command, including any repository or application key, an
 
 If threat modeling is not enabled, or saving is unavailable for an application target, the command says so and exits 1. Relay that and stop. Specify only one of `--repository-key` and `--application-key`. If Apiiro rejects a link, get approval before removing it.
 
-The CLI prints the saved link to stderr before waiting for results. If the wait is interrupted, the file write fails or the status is still `Pending` or `Running`, share the link and don't submit again.
+`apiiro` prints the saved link to stderr before waiting for results. If the wait is interrupted, the file write fails or the status is still `Pending` or `Running`, share the link and don't submit again.
 
 Show the returned threats, countermeasures and link. JSON output includes `success`, `analysis` (with `analysisId`, `status`, `analysisUrl` and, when complete, `threats`) and `error`. If the command says the analysis may still have been saved, ask the user to check the Threat Modeling page before running it again. Relay quota, permission and AI-consent errors as they are.

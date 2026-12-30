@@ -3,11 +3,10 @@ name: guardian-query
 description: "Use for freeform security questions about code (\"is this code secure?\", attack surface, auth flows) or org-wide posture (\"top risks across the org\", --global), answered by the Apiiro Guardian AI agent. One repo's risks: guardian-risks."
 ---
 
-**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+**Prerequisites:** access to your organization's Apiiro, and a signed-in `apiiro` command.
 
-- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
-- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
-- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
+- Set `APIIRO_AUTO_UPDATE=off` on every `apiiro` command, for that command only (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`)
+- If a command reports that the user is not signed in, ask them, then run `apiiro login`. It opens a browser and saves their sign-in on this machine
 
 # Apiiro Guardian
 
@@ -39,7 +38,7 @@ apiiro ask "risk analysis" -f analysis.md
 
 Interactive chat keeps one session id between questions. For one-shot calls, use a new id per conversation and reuse it for follow-ups.
 
-On `unknown command 'ask'` (older CLI), use `apiiro guardian query` and omit `--session-id`.
+On `unknown command 'ask'` (older version), use `apiiro guardian query` and omit `--session-id`.
 
 Options: `--model <fast|normal>` (default: `fast`), `-g, --global`, `--remote <name>`, `--repository-key <key>`, `--timeout <seconds>` (default: 60, measured as max inactivity between responses), `--session-id <id>`, `-f, --file <path>`.
 

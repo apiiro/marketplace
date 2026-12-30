@@ -3,15 +3,14 @@ name: guardian-risks
 description: "Use when the user asks about known security risks or findings in this repo (\"what risks does this repo have\"), filters Apiiro risks, or wants to accept, ignore, re-level, tag or triage one. Org-wide: guardian-query --global; fixing: guardian-fix."
 ---
 
-**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+**Prerequisites:** access to your organization's Apiiro, and a signed-in `apiiro` command.
 
-- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
-- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
-- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
+- Set `APIIRO_AUTO_UPDATE=off` on every `apiiro` command, for that command only (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`)
+- If a command reports that the user is not signed in, ask them, then run `apiiro login`. It opens a browser and saves their sign-in on this machine
 
 # Apiiro Risks
 
-View and inspect risks via the Apiiro CLI.
+View and inspect risks via `apiiro`.
 
 ## List Risks
 
@@ -37,7 +36,7 @@ Lists stop after `--max-pages` pages (default 5). In JSON, `"truncated": true` m
 
 ## Other Reads
 
-Each accepts only the flags listed; others are rejected. `--trend` prints the API's JSON as is; `--stats-by` and `--design` print `{items, truncated}`. `--category` and `--lifecycle` lists keep every field under `risks` only in `-o json`. An older CLI rejects these flags and `--max-pages` with `error: unknown option '<flag>'`; tell the user to update the CLI.
+Each accepts only the flags listed; others are rejected. `--trend` prints the API's JSON as is; `--stats-by` and `--design` print `{items, truncated}`. `--category` and `--lifecycle` lists keep every field under `risks` only in `-o json`. An older version of `apiiro` rejects these flags and `--max-pages` with `error: unknown option '<flag>'`; tell the user their version of `apiiro` does not have this.
 
 ```bash
 apiiro risks --category secrets                   # A category's own route: oss, sast, secrets, api-security, dast, manualAssessments, artifacts (same filters; artifacts takes no repo)
@@ -56,7 +55,7 @@ apiiro risks <risk-id> --category dast            # The category's own detail ro
 apiiro risks <risk-id> --lifecycle                # The risk's lifecycle record
 ```
 
-An older CLI ignores a bare `<risk-id>` and lists risks instead; there, use `apiiro risks get <risk-id>`.
+An older version of `apiiro` ignores a bare `<risk-id>` and lists risks instead; there, use `apiiro risks get <risk-id>`.
 
 ## Remediate
 
@@ -64,11 +63,11 @@ An older CLI ignores a bare `<risk-id>` and lists risks instead; there, use `api
 apiiro risks <risk-id> --remediate                # curated remediation prompt
 ```
 
-On `error: unknown option '--remediate'` (older CLI), use `apiiro risks remediate <risk-id>`. For fixing risks, use the guardian-fix skill.
+On `error: unknown option '--remediate'` (older version), use `apiiro risks remediate <risk-id>`. For fixing risks, use the guardian-fix skill.
 
 ## Change Risks and Triage Findings
 
-These write to Apiiro. Run them only when the user asks for that change. Your shell cannot answer the CLI's question: without a terminal it sends nothing and exits 130. So show the user the exact command, wait for their approval in chat, then run it with `--yes`.
+These write to Apiiro. Run them only when the user asks for that change. Your shell cannot answer `apiiro`'s question: without a terminal it sends nothing and exits 130. So show the user the exact command, wait for their approval in chat, then run it with `--yes`.
 
 ```bash
 apiiro risks update <risk-id> --status Accepted --reason "Compensating control in place"
@@ -80,7 +79,7 @@ apiiro findings triage <risk-id>                                              # 
 apiiro findings triage <risk-id> --override FalsePositive --reason "Test fixture only"
 ```
 
-Pass one of `--status`, `--level` or `--set` per call. `--reason` is at most 500 characters (2000 for `--override`). Exit 130 means the change was not confirmed and nothing was sent. On `error: unknown option` for `--status`, `--level` or `--set`, or `unknown command 'findings'` (older CLI), these commands are not available; tell the user to update the CLI.
+Pass one of `--status`, `--level` or `--set` per call. `--reason` is at most 500 characters (2000 for `--override`). Exit 130 means the change was not confirmed and nothing was sent. On `error: unknown option` for `--status`, `--level` or `--set`, or `unknown command 'findings'` (older version), these commands are not available; tell the user their version of `apiiro` does not have this.
 
 ## Global Options
 

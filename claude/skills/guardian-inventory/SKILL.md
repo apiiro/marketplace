@@ -1,17 +1,16 @@
 ---
 name: guardian-inventory
-description: "Apiiro inventory: applications, application groups, teams, artifacts, APIs, dependencies, sensitive data, secrets, validity, technologies, modules, SBOMs, contributors, OSS, licenses, incidents, feed, advisories, repositories, SCM tags, monitoring."
+description: "Apiiro inventory: applications, application groups, teams, artifacts, APIs, dependencies, sensitive data, secrets, validity, technologies, modules, SBOMs, contributors, OSS, licenses, incidents, feed, advisories, repositories, SCM tags, monitoring. Also changes secret validity, SBOMs, advisories, applications, teams and repository monitoring when the user asks."
 ---
 
-**In the Apiiro plugin for Claude Code, CLI updates and hook setup stay with the user.**
+**Prerequisites:** access to your organization's Apiiro, and a signed-in `apiiro` command.
 
-- Run every `apiiro` command with automatic updates off: set `APIIRO_AUTO_UPDATE=off` for that command only, and leave the shell's own environment as it was (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`). The command then runs the installed CLI: it downloads no new version and changes no installed hooks
-- Update the CLI only when the user asks for it: they run `apiiro update`, or you run it after they agree. Tell them first that an update also refreshes the hook files they installed. `apiiro update` is the one command to run without `APIIRO_AUTO_UPDATE=off`, because it does nothing while updates are off
-- Do not run `apiiro init`, `apiiro agents install`, or an `apiiro hooks` install command. They change coding-agent or git settings outside this plugin. If the user wants the Apiiro prevention hooks or a git commit hook, point them to https://github.com/apiiro/marketplace#installation and let them run the command themselves
+- Set `APIIRO_AUTO_UPDATE=off` on every `apiiro` command, for that command only (in bash or zsh: `APIIRO_AUTO_UPDATE=off apiiro ...`)
+- If a command reports that the user is not signed in, ask them, then run `apiiro login`. It opens a browser and saves their sign-in on this machine
 
 # Apiiro Inventory
 
-List inventory items via the Apiiro CLI. Inventory is what Apiiro has mapped in the code (APIs, dependencies, sensitive data, secrets, technologies), independent of whether any of it is risky.
+List inventory items via `apiiro`. Inventory is what Apiiro has mapped in the code (APIs, dependencies, sensitive data, secrets, technologies), independent of whether any of it is risky.
 
 ## List Inventory
 
@@ -51,11 +50,11 @@ apiiro contributors <key>                         # One contributor
 apiiro contributors --export -f contributors.jsonl  # Every contributor as JSON Lines
 ```
 
-The contributors list fails with "not enabled for this organization" when the contributors API is off. An older CLI ignores `<item-key>` and `sbom` and lists inventory instead; it prints `unknown option` for `--type`, `--deleted` and `--secret`, and `unknown command` for `contributors` and `secrets`. Then tell the user to update the CLI.
+The contributors list fails with "not enabled for this organization" when the contributors API is off. An older version of `apiiro` ignores `<item-key>` and `sbom` and lists inventory instead; it prints `unknown option` for `--type`, `--deleted` and `--secret`, and `unknown command` for `contributors` and `secrets`. Then tell the user their version of `apiiro` does not have this.
 
 ## Change a Secret's Validity
 
-This writes to Apiiro. Run it only when the user asks. Your shell cannot answer the CLI's question: without a terminal it sends nothing and exits 130. So show the user the exact command, wait for their approval in chat, then run it with `--yes`. The change applies to every occurrence of the same secret value.
+This writes to Apiiro. Run it only when the user asks. Your shell cannot answer `apiiro`'s question: without a terminal it sends nothing and exits 130. So show the user the exact command, wait for their approval in chat, then run it with `--yes`. The change applies to every occurrence of the same secret value.
 
 ```bash
 apiiro secrets update <sha> --validity invalid --reason "Rotated on 2026-10-01"
